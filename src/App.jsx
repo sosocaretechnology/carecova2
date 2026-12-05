@@ -17,6 +17,7 @@ import Calculator from './pages/Calculator'
 import ResumeApplication from './pages/ResumeApplication'
 import EligibilityCheck from './pages/EligibilityCheck'
 import PrivacyPolicy from './pages/PrivacyPolicy'
+import TermsAndConditions from './pages/TermsAndConditions'
 import MakePayment from './pages/MakePayment'
 import PaymentConfirmation from './pages/PaymentConfirmation'
 import Notifications from './pages/Notifications'
@@ -151,6 +152,7 @@ function App() {
         <Route path="/offer/:applicationId" element={<Offer />} />
         <Route path="/calculator" element={<Calculator />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsAndConditions />} />
         <Route path="/make-payment" element={<MakePayment />} />
         <Route path="/payment-confirmation" element={<PaymentConfirmation />} />
         <Route path="/faq" element={<FAQ />} />

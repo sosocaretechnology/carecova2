@@ -1239,8 +1239,8 @@ export default function Apply() {
               )}
               <div className="review-card consent-section">
                 <h3>Consent</h3>
-                <ConsentCheckbox id="consentDataProcessing" label="I consent to CareCova processing my personal and financial data." required checked={formData.consentDataProcessing} onChange={(e) => handleChange('consentDataProcessing', e.target.checked)} error={errors.consentDataProcessing} />
-                <ConsentCheckbox id="consentTerms" label="I have read and accept the Terms and Conditions." required checked={formData.consentTerms} onChange={(e) => handleChange('consentTerms', e.target.checked)} error={errors.consentTerms} />
+                <ConsentCheckbox id="consentDataProcessing" label="I consent to CareCova processing my personal and financial data." required checked={formData.consentDataProcessing} onChange={(e) => { handleChange('consentDataProcessing', e.target.checked); if (e.target.checked) handleChange('consentDataProcessingAt', new Date().toISOString()); }} error={errors.consentDataProcessing} />
+                <ConsentCheckbox id="consentTerms" label={<>I have read and accept the <Link to="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</Link>.</>} required checked={formData.consentTerms} onChange={(e) => { handleChange('consentTerms', e.target.checked); if (e.target.checked) handleChange('consentTermsAt', new Date().toISOString()); }} error={errors.consentTerms} />
               </div>
             </div>
           </div>

@@ -497,6 +497,30 @@ export default function ApplicantSnapshot({ loan, onUpdated }) {
                     )}
             </div>
 
+            <div className="detail-card" style={{ borderLeft: '4px solid #10b981' }}>
+                <h2>Consents &amp; Agreements</h2>
+                <div className="info-grid">
+                    <div className="info-group">
+                        <div className="info-label">Terms &amp; Conditions</div>
+                        <div className="info-value" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            {loan.consentTerms
+                                ? <><span style={{ color: '#10b981', fontWeight: 700 }}>✓ Agreed</span>{loan.consentTermsAt && <span style={{ color: '#6b7280', fontSize: '0.8rem' }}>{new Date(loan.consentTermsAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}</>
+                                : <span style={{ color: '#ef4444' }}>✗ Not agreed</span>
+                            }
+                        </div>
+                    </div>
+                    <div className="info-group">
+                        <div className="info-label">Data Processing</div>
+                        <div className="info-value" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            {loan.consentDataProcessing
+                                ? <><span style={{ color: '#10b981', fontWeight: 700 }}>✓ Agreed</span>{loan.consentDataProcessingAt && <span style={{ color: '#6b7280', fontSize: '0.8rem' }}>{new Date(loan.consentDataProcessingAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}</>
+                                : <span style={{ color: '#ef4444' }}>✗ Not agreed</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             {(loan.coBorrowers || []).length > 0 && (
                 <div className="detail-card" style={{ borderLeft: '4px solid #8b5cf6' }}>
                     <h2>Co-Borrowers ({loan.coBorrowers.length})</h2>

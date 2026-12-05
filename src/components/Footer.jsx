@@ -30,8 +30,8 @@ export default function Footer() {
       <div className="container footer-bottom">
         <span>© 2024 CareCova. All rights reserved.</span>
         <div className="footer-links">
-          <Link to="/">Privacy Policy</Link>
-          <Link to="/">Terms of Service</Link>
+          <Link to="/privacy">Privacy Policy</Link>
+          <Link to="/terms">Terms of Service</Link>
         </div>
       </div>
     </footer>
