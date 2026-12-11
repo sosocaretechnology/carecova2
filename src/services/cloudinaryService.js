@@ -5,7 +5,10 @@ const CLOUDINARY_UPLOAD_PRESET =
   import.meta.env.VITE_CLOUDINARY_UNSIGNED_UPLOAD_PRESET ||
   'Carecova'
 
-const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`
+// Use /raw/upload/ so all files (PDFs, images, docs) are served as raw resources.
+// Cloudinary /image/upload/ requires signed delivery on this account (returns 401),
+// but /raw/upload/ serves files publicly without signing.
+const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`
 
 export async function uploadFileToCloudinary(file, options = {}) {
   if (!file) {

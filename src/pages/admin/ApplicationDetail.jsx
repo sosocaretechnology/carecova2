@@ -26,24 +26,30 @@ async function openDocument(url, fileName, download = false) {
       alert(`Could not open document: ${err.message}\n\nURL: ${url}`)
     }
   } else {
-    if (download) {
-      // For cross-origin URLs, fetch and create local blob for download
-      try {
-        const res = await fetch(url)
-        if (!res.ok) throw new Error(`${res.status}`)
-        const blob = await res.blob()
-        const blobUrl = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = blobUrl
-        a.download = fileName || 'document'
-        document.body.appendChild(a)
-        a.click()
-        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(blobUrl) }, 1000)
-      } catch {
+    try {
+      const res = await fetch(url)
+      if (res.status === 401 || res.status === 403) {
+        alert(
+          'This document cannot be accessed directly (Cloudinary delivery restriction).\n\n' +
+          'The document was uploaded under the old format. Please use "Request Documents from Applicant" ' +
+          'to ask the applicant to re-upload — new uploads will work correctly.'
+        )
+        return
+      }
+      if (!res.ok) throw new Error(`Server returned ${res.status}`)
+      const blob = await res.blob()
+      const blobUrl = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = blobUrl
+      if (download && fileName) a.download = fileName || 'document'
+      else a.target = '_blank'
+      document.body.appendChild(a)
+      a.click()
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(blobUrl) }, 1000)
+    } catch (err) {
+      if (!err.message.includes('401') && !err.message.includes('403')) {
         window.open(url, '_blank')
       }
-    } else {
-      window.open(url, '_blank')
     }
   }
 }
@@ -65,6 +71,8 @@ import TransactionAnalysisCard from '../../components/admin/ApplicationDetail/Tr
 import TransactionExplorer from '../../components/admin/ApplicationDetail/TransactionExplorer'
 import MonoAssessmentCard from '../../components/admin/ApplicationDetail/MonoAssessmentCard'
 import ProviderSubmissionCard from '../../components/admin/ApplicationDetail/ProviderSubmissionCard'
+import ProviderDetailsPanel from '../../components/admin/ApplicationDetail/ProviderDetailsPanel'
+import GuarantorTab from '../../components/admin/ApplicationDetail/GuarantorTab'
 import FirstCentralTab from '../../components/admin/ApplicationDetail/FirstCentralTab'
 import SocialMediaCard from '../../components/admin/ApplicationDetail/SocialMediaCard'
 import ReapplicationCard from '../../components/admin/ApplicationDetail/ReapplicationCard'
@@ -356,6 +364,7 @@ export default function ApplicationDetail() {
                             ...(canViewBankAnalysis ? [{ key: 'first-central', label: 'FirstCentral', state: sectionStates.credit }] : []),
                             ...(canViewBankAnalysis ? [{ key: 'bank-analysis', label: 'Bank Analysis', state: null }] : []),
                             { key: 'ai',           label: 'AI Analysis',  state: sectionStates.ai },
+                            { key: 'guarantor',    label: 'Guarantor',    state: null },
                             { key: 'provider',     label: 'Provider',     state: sectionStates.provider },
                             { key: 'documents',    label: 'Documents',    state: sectionStates.documents },
                             { key: 'actions',      label: 'Actions',      state: null },
@@ -445,11 +454,18 @@ export default function ApplicationDetail() {
                             </div>
                         )}
 
+                        {activeTab === 'guarantor' && (
+                            <GuarantorTab loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
+                        )}
+
                         {activeTab === 'provider' && (
-                            <div className="cc-provider-submission-grid">
-                                <P2VestCard loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
-                                <ProviderSubmissionCard loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
-                            </div>
+                            <>
+                                <ProviderDetailsPanel loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
+                                <div className="cc-provider-submission-grid">
+                                    <P2VestCard loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
+                                    <ProviderSubmissionCard loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
+                                </div>
+                            </>
                         )}
 
                         {activeTab === 'documents' && (
