@@ -144,6 +144,77 @@ export const applicationService = {
     try { localStorage.removeItem(LAST_DRAFT_KEY) } catch {}
   },
 
+  loadForReapplication: async (loanId) => {
+    const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+    const API_ROOT = API_BASE_URL ? `${API_BASE_URL}/api` : ''
+    const USE_BACKEND = !!API_BASE_URL
+    if (!USE_BACKEND || !loanId) return null
+    try {
+      const session = JSON.parse(localStorage.getItem('carecova_customer_session') || '{}')
+      const token = session?.accessToken
+      const headers = {}
+      if (token) headers['Authorization'] = `Bearer ${token}`
+      const res = await fetch(`${API_ROOT}/loan-applications/${loanId}`, { headers })
+      if (!res.ok) return null
+      const loan = await res.json()
+      // Map loan fields back to Apply.jsx formData shape; exclude status/decisions/documents
+      return {
+        fullName: loan.fullName || loan.patientName || '',
+        phone: loan.phone || loan.applicantPhone || '',
+        email: loan.email || loan.applicantEmail || '',
+        state: loan.state || '',
+        lga: loan.lga || '',
+        city: loan.city || '',
+        homeAddress: loan.homeAddress || '',
+        landmark: loan.landmark || '',
+        gpsLat: loan.gpsLat || '',
+        gpsLng: loan.gpsLng || '',
+        dateOfBirth: loan.dateOfBirth || '',
+        gender: loan.gender || '',
+        bvn: loan.bvn || loan.applicantBvn || '',
+        nin: loan.nin || '',
+        hospitalName: loan.hospitalName || '',
+        hospitalAddress: loan.hospitalAddress || '',
+        hospitalPhone: loan.hospitalPhone || '',
+        hospitalEmail: loan.hospitalEmail || '',
+        treatmentCategory: loan.treatmentCategory || '',
+        procedureOrService: loan.procedureOrService || '',
+        healthDescription: loan.healthDescription || '',
+        urgency: loan.urgency || '',
+        employmentSector: loan.employmentSector || loan.employmentType || '',
+        employerName: loan.employerName || '',
+        jobTitle: loan.jobTitle || '',
+        employmentDuration: loan.employmentDuration || '',
+        monthlyIncome: loan.monthlyIncome || '',
+        monthlyExpenses: loan.monthlyExpenses || '',
+        requestedAmount: loan.requestedAmount || loan.estimatedCost || '',
+        preferredTenor: loan.preferredTenor || loan.preferredDuration || '',
+        preferredDuration: loan.preferredDuration || loan.preferredTenor || '',
+        repaymentMethod: loan.repaymentMethod || '',
+        hasActiveLoans: loan.hasActiveLoans || false,
+        activeLoansMonthlyRepayment: loan.activeLoansMonthlyRepayment || '',
+        guarantorName: loan.guarantorName || '',
+        guarantorPhone: loan.guarantorPhone || '',
+        guarantorEmail: loan.guarantorEmail || '',
+        guarantorBvn: loan.guarantorBvn || '',
+        guarantorRelationship: loan.guarantorRelationship || '',
+        guarantorEmploymentSector: loan.guarantorEmploymentSector || '',
+        guarantorEmployerName: loan.guarantorEmployerName || '',
+        guarantorMonthlyIncome: loan.guarantorMonthlyIncome || '',
+        coBorrowers: Array.isArray(loan.coBorrowers) ? loan.coBorrowers : [],
+        // Carry social media if present
+        socialLinkedin: loan.socialLinkedin || '',
+        socialInstagram: loan.socialInstagram || '',
+        socialFacebook: loan.socialFacebook || '',
+        socialTwitter: loan.socialTwitter || '',
+        // Link to original
+        previousApplicationId: loanId,
+      }
+    } catch {
+      return null
+    }
+  },
+
   autoSaveDraft: async (formData, currentStep, userId) => {
     if (!userId) return
 

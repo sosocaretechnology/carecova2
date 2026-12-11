@@ -24,7 +24,7 @@ export default function Footer() {
           <h4>Contact</h4>
           <p>support@carecova.com</p>
           <p>(+234) 916 010 3000</p>
-          <p>15 Rumuola Road, Port Harcourt, Nigeria</p>
+          <p>202 Aba Road by Rumuola, Port Harcourt, Nigeria</p>
         </div>
       </div>
       <div className="container footer-bottom">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useCustomerAuth } from '../../hooks/useCustomerAuth'
 import { loanService } from '../../services/loanService'
 import { trackingService } from '../../services/trackingService'
@@ -7,6 +7,17 @@ import { paymentService } from '../../services/paymentService'
 import RepaymentDashboard from '../../components/RepaymentDashboard'
 import StatusBadge from '../../components/StatusBadge'
 import FullScreenLoader from '../../components/ui/FullScreenLoader'
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const API_ROOT = API_BASE_URL ? `${API_BASE_URL}/api` : ''
+const REAPPLY_COOLDOWN_DAYS = 30
+
+function getCustomerToken() {
+  try {
+    const s = localStorage.getItem('carecova_customer_session')
+    return s ? JSON.parse(s)?.accessToken : null
+  } catch { return null }
+}
 
 const asNaira = (nairaValue, koboValue) => {
   if (typeof nairaValue === 'number' && Number.isFinite(nairaValue)) return nairaValue
@@ -26,11 +37,14 @@ const formatDateTime = (value) => {
 export default function CustomerLoanDetail() {
   const { id } = useParams()
   const { customer } = useCustomerAuth()
+  const navigate = useNavigate()
   const [loan, setLoan] = useState(null)
   const [repayments, setRepayments] = useState([])
   const [loading, setLoading] = useState(true)
   const [forbidden, setForbidden] = useState(false)
-  const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+  const [reapplyLoading, setReapplyLoading] = useState(false)
+  const [reapplyStatus, setReapplyStatus] = useState(null) // 'requested' | 'approved' | 'declined' | 'error'
+  const [reapplyMessage, setReapplyMessage] = useState('')
   const USE_BACKEND = !!API_BASE_URL
 
   useEffect(() => {
@@ -145,6 +159,37 @@ export default function CustomerLoanDetail() {
     { label: 'Rejected', value: loan.rejectedAt, type: 'danger' },
   ].filter((item) => item.value)
   const canPay = (loan.status === 'active' || loan.status === 'overdue') && nextDue && outstanding > 0
+
+  const isRejected = loan.status === 'rejected'
+  const decidedAt = loan.decidedAt || loan.rejectedAt
+  const daysSinceDecision = decidedAt ? Math.floor((Date.now() - new Date(decidedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0
+  const reapplyCooldownMet = daysSinceDecision >= REAPPLY_COOLDOWN_DAYS
+  const reapplyAlreadyRequested = loan.status === 'reapplication_requested'
+  const reapplyApproved = loan.status === 'reapplication_approved'
+  const reapplyDeclined = loan.status === 'reapplication_declined'
+
+  const handleRequestReapply = async () => {
+    setReapplyLoading(true)
+    setReapplyMessage('')
+    try {
+      const token = getCustomerToken()
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) headers['Authorization'] = `Bearer ${token}`
+      const res = await fetch(`${API_ROOT}/loan-applications/${loan.id}/request-reapply`, { method: 'POST', headers })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err?.message || 'Failed to submit reapplication request')
+      }
+      setReapplyStatus('requested')
+      setReapplyMessage('Your reapplication request has been submitted. Our team will review and get back to you.')
+      setLoan((prev) => ({ ...prev, status: 'reapplication_requested' }))
+    } catch (err) {
+      setReapplyStatus('error')
+      setReapplyMessage(err.message || 'Something went wrong. Please try again or contact support.')
+    } finally {
+      setReapplyLoading(false)
+    }
+  }
   const hospitalPhone = loan.hospitalPhone || loan.facilityPhone || loan.providerPhone || ''
   const hospitalEmail = loan.hospitalEmail || loan.facilityEmail || loan.providerEmail || ''
 
@@ -219,6 +264,67 @@ export default function CustomerLoanDetail() {
           </a>
         )}
       </div>
+
+      {/* Reapplication section — shown for rejected applications */}
+      {(isRejected || reapplyAlreadyRequested || reapplyApproved || reapplyDeclined) && (
+        <div style={{ background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: 12, padding: '18px 20px', marginBottom: 20 }}>
+          <h3 style={{ margin: '0 0 6px', fontSize: '1rem', color: '#1e293b' }}>Reapplication</h3>
+
+          {reapplyApproved && (
+            <div style={{ marginBottom: 12 }}>
+              <p style={{ color: '#10b981', fontWeight: 700, margin: '0 0 4px' }}>Your reapplication has been approved!</p>
+              <p style={{ color: '#374151', fontSize: '0.875rem', margin: '0 0 12px' }}>You can now submit a new application. Your previous details will be pre-filled.</p>
+              <button
+                onClick={() => navigate(`/apply?reapply=${loan.id}`)}
+                style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontWeight: 700, cursor: 'pointer', fontSize: '0.875rem' }}
+              >
+                Start Reapplication
+              </button>
+            </div>
+          )}
+
+          {reapplyAlreadyRequested && !reapplyApproved && (
+            <p style={{ color: '#f59e0b', fontWeight: 600, margin: 0, fontSize: '0.875rem' }}>
+              Your reapplication request is under review. We will notify you once a decision is made.
+            </p>
+          )}
+
+          {reapplyDeclined && (
+            <p style={{ color: '#ef4444', fontWeight: 600, margin: 0, fontSize: '0.875rem' }}>
+              Your reapplication request was declined. {loan.reapplyDeclineReason ? `Reason: ${loan.reapplyDeclineReason}` : 'Contact support for more details.'}
+            </p>
+          )}
+
+          {isRejected && !reapplyAlreadyRequested && !reapplyApproved && !reapplyDeclined && (
+            reapplyCooldownMet ? (
+              <div>
+                <p style={{ color: '#374151', fontSize: '0.875rem', margin: '0 0 12px' }}>
+                  Your application was rejected. You may request a reapplication review for consideration.
+                </p>
+                {reapplyStatus === 'requested' && (
+                  <p style={{ color: '#10b981', fontWeight: 600, fontSize: '0.875rem', margin: '0 0 8px' }}>{reapplyMessage}</p>
+                )}
+                {reapplyStatus === 'error' && (
+                  <p style={{ color: '#ef4444', fontSize: '0.875rem', margin: '0 0 8px' }}>{reapplyMessage}</p>
+                )}
+                {reapplyStatus !== 'requested' && (
+                  <button
+                    onClick={handleRequestReapply}
+                    disabled={reapplyLoading}
+                    style={{ background: reapplyLoading ? '#e2e8f0' : '#2563eb', color: reapplyLoading ? '#94a3b8' : '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontWeight: 700, cursor: reapplyLoading ? 'not-allowed' : 'pointer', fontSize: '0.875rem' }}
+                  >
+                    {reapplyLoading ? 'Submitting…' : 'Request Reapplication'}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p style={{ color: '#94a3b8', fontSize: '0.875rem', margin: 0 }}>
+                Reapplication will be available {REAPPLY_COOLDOWN_DAYS - daysSinceDecision} day{REAPPLY_COOLDOWN_DAYS - daysSinceDecision !== 1 ? 's' : ''} after the rejection date.
+              </p>
+            )
+          )}
+        </div>
+      )}
 
       <div className="customer-loan-detail-info">
         <h2>Lifecycle timeline</h2>

@@ -20,6 +20,8 @@ import TransactionExplorer from '../../components/admin/ApplicationDetail/Transa
 import MonoAssessmentCard from '../../components/admin/ApplicationDetail/MonoAssessmentCard'
 import ProviderSubmissionCard from '../../components/admin/ApplicationDetail/ProviderSubmissionCard'
 import FirstCentralTab from '../../components/admin/ApplicationDetail/FirstCentralTab'
+import SocialMediaCard from '../../components/admin/ApplicationDetail/SocialMediaCard'
+import ReapplicationCard from '../../components/admin/ApplicationDetail/ReapplicationCard'
 import { getSectionStates } from '../../components/admin/ApplicationDetail/ReviewSidebar'
 import InlineLoader from '../../components/ui/InlineLoader'
 import Modal from '../../components/ui/Modal'
@@ -324,20 +326,23 @@ export default function ApplicationDetail() {
                         )}
 
                         {activeTab === 'verification' && (
-                            <VerificationRisk
-                                loan={loan}
-                                onInitiateMonoConnect={handleInitiateMonoConnect}
-                                onRefreshMonoStatus={handleRefreshMonoStatus}
-                                monoInitiating={monoInitiating}
-                                monoRefreshing={monoRefreshing}
-                                monoFeedbackMessage={monoFeedbackMessage}
-                                monoFeedbackError={monoFeedbackError}
-                                onUpdated={(updated) => {
-                                    const merged = updatedWithPreserved(updated)
-                                    if (merged) setLoan(merged)
-                                    else loadLoanDetails({ silent: true })
-                                }}
-                            />
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                                <VerificationRisk
+                                    loan={loan}
+                                    onInitiateMonoConnect={handleInitiateMonoConnect}
+                                    onRefreshMonoStatus={handleRefreshMonoStatus}
+                                    monoInitiating={monoInitiating}
+                                    monoRefreshing={monoRefreshing}
+                                    monoFeedbackMessage={monoFeedbackMessage}
+                                    monoFeedbackError={monoFeedbackError}
+                                    onUpdated={(updated) => {
+                                        const merged = updatedWithPreserved(updated)
+                                        if (merged) setLoan(merged)
+                                        else loadLoanDetails({ silent: true })
+                                    }}
+                                />
+                                <SocialMediaCard loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
+                            </div>
                         )}
 
                         {activeTab === 'credit' && (
@@ -453,6 +458,7 @@ export default function ApplicationDetail() {
 
                         {activeTab === 'actions' && (
                             <div className="cc-actions-tab">
+                                <ReapplicationCard loan={loan} onUpdated={() => loadLoanDetails({ silent: true })} />
                                 <div className="cc-main-sections">
                                     <DecisionPanel
                                         loan={loan}

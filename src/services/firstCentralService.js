@@ -150,6 +150,54 @@ export const firstCentralService = {
    * In backend mode: proxied through CareCova API.
    * In UAT/local mode: calls FirstCentral directly (test credentials).
    */
+  runGuarantorCreditCheck: async (loanId, guarantorBvn) => {
+    if (!guarantorBvn) throw new Error('No guarantor BVN provided')
+    if (USE_BACKEND) {
+      const token = getAdminToken()
+      const headers = { 'Content-Type': 'application/json' }
+      if (token) headers['Authorization'] = `Bearer ${token}`
+      const res = await fetch(`${API_ROOT}/admin/loan-applications/${loanId}/first-central/guarantor-check`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ bvn: guarantorBvn }),
+      })
+      if (res.status !== 404) {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}))
+          throw new Error(err?.message || `Guarantor bureau check failed (${res.status})`)
+        }
+        const data = await res.json()
+        if (data?.error) throw new Error(data.error)
+        return data
+      }
+    }
+    // Fall through to direct UAT call
+    try {
+      const token = await getToken()
+      const match = await matchConsumer(token, guarantorBvn)
+      const [iScoreRaw, basicCreditRaw] = await Promise.allSettled([
+        fetchReport(token, match, 70),
+        fetchReport(token, match, 45),
+      ])
+      return {
+        _isMock: false,
+        bvn: guarantorBvn,
+        lookupType: 'bvn',
+        iScore: iScoreRaw.status === 'fulfilled' ? (iScoreRaw.value?.Score ?? iScoreRaw.value?.iScore ?? null) : null,
+        riskBand: iScoreRaw.status === 'fulfilled' ? (iScoreRaw.value?.RiskBand ?? iScoreRaw.value?.riskBand ?? null) : null,
+        iScoreRaw: iScoreRaw.status === 'fulfilled' ? iScoreRaw.value : null,
+        basicCreditRaw: basicCreditRaw.status === 'fulfilled' ? basicCreditRaw.value : null,
+        enquiryDate: new Date().toISOString(),
+        consumerID: match.ConsumerID || match.consumerID || match.consumerId,
+      }
+    } catch (err) {
+      if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+        return buildMockResult(guarantorBvn)
+      }
+      throw err
+    }
+  },
+
   runCreditCheck: async (loanId, bvn, lookupType = 'bvn', phone = '') => {
     if (USE_BACKEND) {
       const backendResult = await backendCheck(loanId, lookupType)

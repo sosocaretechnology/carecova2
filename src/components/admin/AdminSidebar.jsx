@@ -20,6 +20,7 @@ import {
   Users,
   CalendarDays,
   X,
+  Gift,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -63,9 +64,10 @@ const NAV_GROUPS = [
   {
     label: 'Administration',
     items: [
-      { name: 'User Management', path: '/admin/users',    icon: UserCheck, roles: ['admin'] },
-      { name: 'Rules & Config',  path: '/admin/rules',    icon: Settings,  roles: ['admin'] },
-      { name: 'Org Wallets',     path: '/admin/wallets',  icon: Wallet,    roles: ['admin'] },
+      { name: 'User Management', path: '/admin/users',          icon: UserCheck, roles: ['admin'] },
+      { name: 'Rules & Config',  path: '/admin/rules',          icon: Settings,  roles: ['admin'] },
+      { name: 'Org Wallets',     path: '/admin/wallets',        icon: Wallet,    roles: ['admin'] },
+      { name: 'Referral Codes',  path: '/admin/referral-codes', icon: Gift,      roles: ['admin'] },
     ],
   },
 ]

@@ -34,14 +34,45 @@ export default function FirstCentralCard({ loan, onUpdated, storedResult, stored
     loan.bvn || loan.applicantBvn ? 'bvn' : 'phone',
   )
 
+  // Guarantor bureau check state
+  const [guarantorResult, setGuarantorResult] = useState(loan.guarantorFirstCentralResult || null)
+  const [guarantorCheckedAt, setGuarantorCheckedAt] = useState(loan.guarantorFirstCentralCheckedAt || null)
+  const [guarantorLoading, setGuarantorLoading] = useState(false)
+  const [guarantorError, setGuarantorError] = useState('')
+
   const bvn = loan.bvn || loan.applicantBvn || ''
   const phone = loan.phone || loan.applicantPhone || ''
   const hasSelectedIdentifier = lookupType === 'phone' ? Boolean(phone) : Boolean(bvn)
+  const guarantorBvn = loan.guarantorBvn || loan.guarantor?.bvn || ''
 
   useEffect(() => {
     setResult(storedResult || loan.firstCentralResult || null)
     setCheckedAt(storedCheckedAt || loan.firstCentralCheckedAt || null)
   }, [loan.firstCentralCheckedAt, loan.firstCentralResult, storedCheckedAt, storedResult])
+
+  useEffect(() => {
+    setGuarantorResult(loan.guarantorFirstCentralResult || null)
+    setGuarantorCheckedAt(loan.guarantorFirstCentralCheckedAt || null)
+  }, [loan.guarantorFirstCentralResult, loan.guarantorFirstCentralCheckedAt])
+
+  const runGuarantorCheck = async () => {
+    if (!guarantorBvn) {
+      setGuarantorError('No BVN found for guarantor — cannot run bureau check.')
+      return
+    }
+    setGuarantorLoading(true)
+    setGuarantorError('')
+    try {
+      const data = await firstCentralService.runGuarantorCreditCheck(loan.id, guarantorBvn)
+      setGuarantorResult(data)
+      setGuarantorCheckedAt(data.enquiryDate || new Date().toISOString())
+      onUpdated?.()
+    } catch (err) {
+      setGuarantorError(err.message || 'Guarantor bureau check failed — please try again.')
+    } finally {
+      setGuarantorLoading(false)
+    }
+  }
 
   const runCheck = async () => {
     if (!hasSelectedIdentifier) {
@@ -205,6 +236,73 @@ export default function FirstCentralCard({ loan, onUpdated, storedResult, stored
           No bureau check run yet. Select BVN or phone number and click <strong>Run Credit Check</strong> to query FirstCentral.
         </div>
       )}
+
+      {/* Guarantor Bureau Check */}
+      <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1.5px dashed #e2e8f0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1rem', color: '#1e293b' }}>Guarantor Bureau Check</h3>
+            <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+              {guarantorResult
+                ? `Last checked: ${fmtDate(guarantorCheckedAt)}${guarantorResult._isMock ? ' · UAT mock data' : ''}`
+                : guarantorBvn
+                  ? `BVN: ${guarantorBvn.slice(0, 3)}****${guarantorBvn.slice(-2)}`
+                  : 'No BVN on file for guarantor.'}
+            </p>
+          </div>
+          <button
+            onClick={runGuarantorCheck}
+            disabled={guarantorLoading || !guarantorBvn}
+            style={{
+              padding: '7px 16px', borderRadius: '8px',
+              background: guarantorLoading ? '#e0e7ff' : '#6366f1',
+              color: guarantorLoading ? '#6366f1' : '#fff',
+              border: 'none', fontWeight: 700, fontSize: '0.78rem',
+              cursor: guarantorLoading || !guarantorBvn ? 'not-allowed' : 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {guarantorLoading ? 'Checking…' : guarantorResult ? 'Re-run Check' : 'Run Guarantor Check'}
+          </button>
+        </div>
+
+        {guarantorError && (
+          <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#fef2f2', color: '#dc2626', fontSize: '0.8rem', fontWeight: 600, marginBottom: '12px' }}>
+            {guarantorError}
+          </div>
+        )}
+
+        {guarantorResult && (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', background: '#f8faff', borderRadius: '8px', padding: '12px 16px', marginBottom: '12px', border: '1px solid #e0e7ff' }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '1.8rem', fontWeight: 900, color: SCORE_COLOR(guarantorResult.iScore), lineHeight: 1 }}>{guarantorResult.iScore ?? '—'}</div>
+                <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '2px' }}>iScore</div>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: SCORE_COLOR(guarantorResult.iScore) }}>{SCORE_LABEL(guarantorResult.iScore)}</div>
+                <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>Repayment rating: <strong>{guarantorResult.riskBand ?? '—'}</strong></div>
+              </div>
+            </div>
+            <InfoRow label="Total Facilities" value={fmt(guarantorResult.totalFacilities)} />
+            <InfoRow label="Performing" value={fmt(guarantorResult.performingFacilities)} highlight="#10b981" />
+            <InfoRow label="Non-Performing" value={fmt(guarantorResult.nonPerformingFacilities)} highlight={guarantorResult.nonPerformingFacilities > 0 ? '#ef4444' : undefined} />
+            <InfoRow label="Total Outstanding" value={guarantorResult.totalOutstanding != null ? `₦${fmt(guarantorResult.totalOutstanding)}` : '—'} />
+            <InfoRow label="Total Overdue" value={guarantorResult.totalOverdue != null ? `₦${fmt(guarantorResult.totalOverdue)}` : '—'} highlight={guarantorResult.totalOverdue > 0 ? '#ef4444' : '#10b981'} />
+            {guarantorResult._isMock && (
+              <div style={{ marginTop: '10px', padding: '7px 10px', background: '#fef9c3', borderRadius: '7px', fontSize: '0.72rem', color: '#a16207', fontWeight: 600 }}>
+                ⚠ This is UAT mock data. Connect backend to fetch live bureau results.
+              </div>
+            )}
+          </>
+        )}
+
+        {!guarantorResult && !guarantorLoading && !guarantorError && guarantorBvn && (
+          <div style={{ textAlign: 'center', padding: '12px 0', color: '#94a3b8', fontSize: '0.82rem' }}>
+            Click <strong>Run Guarantor Check</strong> to query FirstCentral with the guarantor's BVN.
+          </div>
+        )}
+      </div>
     </div>
   )
 }

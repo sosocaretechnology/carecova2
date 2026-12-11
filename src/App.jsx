@@ -46,6 +46,7 @@ import Analytics from './pages/admin/Analytics'
 import Customers from './pages/admin/Customers'
 import CustomerDetail from './pages/admin/CustomerDetail'
 import ConsultationManagement from './pages/admin/ConsultationManagement'
+import ReferralCodes from './pages/admin/ReferralCodes'
 // Credit Officer Portal
 import CreditLayout from './pages/credit/CreditLayout'
 import CreditDashboard from './pages/credit/CreditDashboard'
@@ -222,6 +223,14 @@ function App() {
             element={
               <RequireRoles allowedRoles={['admin']}>
                 <OrganizationWallets />
+              </RequireRoles>
+            }
+          />
+          <Route
+            path="referral-codes"
+            element={
+              <RequireRoles allowedRoles={['admin']}>
+                <ReferralCodes />
               </RequireRoles>
             }
           />

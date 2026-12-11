@@ -120,9 +120,12 @@ export default function Applications() {
         { value: 'approved_for_disbursement',label: 'Approved for Disbursement' },
         { value: 'active',                   label: 'Active' },
         { value: 'completed',                label: 'Completed' },
-        { value: 'rejected',                 label: 'Rejected' },
-        { value: 'admin_rejected',           label: 'Admin Rejected' },
-        { value: 'sales_rejected',           label: 'Sales Rejected' },
+        { value: 'rejected',                    label: 'Rejected' },
+        { value: 'admin_rejected',              label: 'Admin Rejected' },
+        { value: 'sales_rejected',              label: 'Sales Rejected' },
+        { value: 'reapplication_requested',     label: 'Reapplication Requested' },
+        { value: 'reapplication_approved',      label: 'Reapplication Approved' },
+        { value: 'reapplication_declined',      label: 'Reapplication Declined' },
     ]
 
     const handleMarkReviewed = async (loanId) => {
@@ -359,6 +362,9 @@ export default function Applications() {
                         <option value={APPLICATION_STATUS.ACTIVE}>Active</option>
                         <option value={APPLICATION_STATUS.REJECTED}>Rejected</option>
                         <option value={APPLICATION_STATUS.COMPLETED}>Completed</option>
+                        <option value="reapplication_requested">Reapplications — Pending</option>
+                        <option value="reapplication_approved">Reapplications — Approved</option>
+                        <option value="reapplication_declined">Reapplications — Declined</option>
                     </select>
 
                     <select

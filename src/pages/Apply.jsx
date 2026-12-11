@@ -19,8 +19,36 @@ import { uploadFileToCloudinary } from '../services/cloudinaryService'
 import LoanCalculator from '../components/LoanCalculator'
 import ApplicationStages from '../components/ApplicationStages'
 import { trackGoogleAnalyticsEvent } from '../services/googleAnalytics'
+import { referralService } from '../services/referralService'
+import { checkSocialMedia } from '../utils/socialMediaCheck'
 
 const TOTAL_STEPS = 5
+
+function ReferralCodeDisplay({ loanId }) {
+  const [code, setCode] = useState(null)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    referralService.getMyReferralCode().then((data) => {
+      if (data?.code) setCode(data.code)
+    })
+  }, [loanId])
+  if (!code) return null
+  const handleCopy = () => {
+    navigator.clipboard.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
+  }
+  return (
+    <div style={{ background: '#eff6ff', border: '1.5px solid #bfdbfe', borderRadius: 10, padding: '14px 18px', margin: '16px 0', textAlign: 'center' }}>
+      <p style={{ margin: '0 0 6px', fontWeight: 700, color: '#1e40af', fontSize: '0.9rem' }}>Your Referral Code</p>
+      <p style={{ margin: '0 0 10px', color: '#3b82f6', fontSize: '0.8rem' }}>Share this code with friends. You earn a commission when their application is approved.</p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+        <span style={{ fontWeight: 900, fontSize: '1.4rem', letterSpacing: '0.12em', color: '#1e3a8a' }}>{code}</span>
+        <button type="button" onClick={handleCopy} style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}>
+          {copied ? 'Copied!' : 'Copy'}
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const TREATMENT_CATEGORIES = [
   { value: '', label: 'Select treatment category' },
@@ -112,6 +140,7 @@ export default function Apply() {
   const [searchParams] = useSearchParams()
   const draftId = searchParams.get('draftId')
   const providerIdParam = searchParams.get('providerId')
+  const reapplyLoanId = searchParams.get('reapply')
 
   const [currentStep, setCurrentStep] = useState(1)
   const [loading, setLoading] = useState(false)
@@ -119,11 +148,12 @@ export default function Apply() {
   const [uploadingApplicantPhoto, setUploadingApplicantPhoto] = useState(false)
   const [uploadingTreatmentEstimate, setUploadingTreatmentEstimate] = useState(false)
   const [uploadingPayslip, setUploadingPayslip] = useState(false)
+  const [uploadingGuarantorDocument, setUploadingGuarantorDocument] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [loanId, setLoanId] = useState(null)
   const [applicationCode, setApplicationCode] = useState(null)
   const [existingApplications, setExistingApplications] = useState([])
-  const [existingWarningDismissed, setExistingWarningDismissed] = useState(false)
+  const [termsScrolled, setTermsScrolled] = useState(false)
   const [errors, setErrors] = useState({})
   const [draftIdState, setDraftIdState] = useState(null)
   const [resumableDraft, setResumableDraft] = useState(null)
@@ -147,6 +177,8 @@ export default function Apply() {
   const [hospitalMode, setHospitalMode] = useState('select') // 'select' | 'custom'
   const [hospitalSearch, setHospitalSearch] = useState('')
   const [showHospitalDropdown, setShowHospitalDropdown] = useState(false)
+  const [referralCodeInput, setReferralCodeInput] = useState('')
+  const [referralValidation, setReferralValidation] = useState(null) // { valid, ownerName }
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -160,6 +192,15 @@ export default function Apply() {
     gpsLat: '',
     gpsLng: '',
     preferredContact: '',
+    referredBy: '',
+
+    // Social media profiles
+    socialLinkedin: '',
+    socialInstagram: '',
+    socialFacebook: '',
+    socialTwitter: '',
+    socialMediaScore: null,
+    socialMediaFlags: [],
 
     // Hospital Triangulation MVP
     hospitalName: '',
@@ -201,6 +242,7 @@ export default function Apply() {
     guarantorEmploymentSector: '',
     guarantorEmployerName: '',
     guarantorMonthlyIncome: '',
+    guarantorIdDocument: null,
 
     // Co-borrowers (separate from guarantor)
     coBorrowers: [],
@@ -249,6 +291,18 @@ export default function Apply() {
 
   useEffect(() => {
     const loadDraft = async () => {
+      if (reapplyLoanId) {
+        // Pre-fill from a previous approved-to-reapply application
+        const prefill = await applicationService.loadForReapplication(reapplyLoanId).catch(() => null)
+        if (prefill) {
+          setFormData((prev) => ({ ...prev, ...prefill }))
+          if (prefill.dateOfBirth) {
+            const [y, m, d] = (prefill.dateOfBirth || '').split('-')
+            if (y) { setDobYear(y); setDobMonth(m || ''); setDobDay(d || '') }
+          }
+        }
+        return
+      }
       if (draftId) {
         try {
           const draft = await applicationService.getDraft(draftId)
@@ -287,7 +341,7 @@ export default function Apply() {
         }
       }).catch(() => { })
     }
-  }, [draftId, searchParams])
+  }, [draftId, reapplyLoanId, searchParams])
 
   useEffect(() => {
     // Auto-save draft on step change
@@ -318,12 +372,14 @@ export default function Apply() {
       guarantorRelationship: formData.guarantorRelationship,
       guarantorAddress: formData.guarantorAddress,
       guarantorEmploymentType: formData.guarantorEmploymentSector,
+      guarantorIdDocument: formData.guarantorIdDocument || null,
       // Guarantor object matching the financier (P2Vest) payload shape
       guarantor: {
         fullName: formData.guarantorName,
         phone: formData.guarantorPhone,
         email: formData.guarantorEmail,
         bvn: formData.guarantorBvn,
+        idDocument: formData.guarantorIdDocument || null,
       },
       // Co-borrowers (separate from guarantor)
       coBorrowers: formData.coBorrowers || [],
@@ -401,6 +457,16 @@ export default function Apply() {
 
   const handleNext = () => {
     if (validateCurrentStep()) {
+      if (currentStep === 1) {
+        const { score, flags } = checkSocialMedia({
+          linkedin: formData.socialLinkedin,
+          instagram: formData.socialInstagram,
+          facebook: formData.socialFacebook,
+          twitter: formData.socialTwitter,
+        })
+        handleChange('socialMediaScore', score)
+        handleChange('socialMediaFlags', flags)
+      }
       if (currentStep < TOTAL_STEPS) {
         setCurrentStep(currentStep + 1)
       }
@@ -466,7 +532,18 @@ export default function Apply() {
     if (!phone || phone.length < 7) return
     const existing = await loanService.checkExistingApplications(phone)
     setExistingApplications(existing)
-    setExistingWarningDismissed(false)
+  }
+
+  const validateReferralCode = async (code) => {
+    if (!code || code.length < 4) { setReferralValidation(null); return }
+    const result = await referralService.validateCode(code)
+    if (result?.valid) {
+      setReferralValidation({ valid: true, ownerName: result.ownerName })
+      handleChange('referredBy', code.trim().toUpperCase())
+    } else {
+      setReferralValidation({ valid: false })
+      handleChange('referredBy', '')
+    }
   }
 
   const captureLocation = () => {
@@ -495,6 +572,25 @@ export default function Apply() {
               <Input label="Full name" type="text" placeholder="e.g. Adekunle Johnson" value={formData.fullName} onChange={(e) => handleChange('fullName', e.target.value)} onBlur={() => setErrors((prev) => ({ ...prev, ...validateStep(1, formData) }))} error={errors.fullName} required />
               <Input label="Phone number" type="tel" placeholder="0801 234 5678" value={formData.phone} onChange={(e) => handleChange('phone', e.target.value)} onBlur={() => { setErrors((prev) => ({ ...prev, ...validateStep(1, formData) })); checkExistingApplications(formData.phone) }} error={errors.phone} required />
               <Input label="Email" type="email" placeholder="name@example.com" value={formData.email} onChange={(e) => handleChange('email', e.target.value)} onBlur={() => setErrors((prev) => ({ ...prev, ...validateStep(1, formData) }))} error={errors.email} required />
+              <div>
+                <label className="input-label">Referral code <span style={{ color: '#6b7280', fontWeight: 400 }}>(optional)</span></label>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="e.g. AB3X7K2P"
+                  value={referralCodeInput}
+                  onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                  onBlur={() => validateReferralCode(referralCodeInput)}
+                  maxLength={12}
+                  style={{ textTransform: 'uppercase', letterSpacing: '0.08em' }}
+                />
+                {referralValidation?.valid && (
+                  <p style={{ color: '#10b981', fontSize: '0.78rem', marginTop: 4, fontWeight: 600 }}>Valid code — referred by {referralValidation.ownerName}</p>
+                )}
+                {referralValidation?.valid === false && referralCodeInput.length > 3 && (
+                  <p style={{ color: '#ef4444', fontSize: '0.78rem', marginTop: 4 }}>Referral code not recognised</p>
+                )}
+              </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, fontSize: '0.9rem' }}>
                   Date of birth <span style={{ color: 'red' }}>*</span>
@@ -508,21 +604,6 @@ export default function Apply() {
               </div>
               <Select label="Gender" options={GENDER_OPTIONS} value={formData.gender} onChange={(e) => handleChange('gender', e.target.value)} error={errors.gender} required />
 
-              {existingApplications.length > 0 && !existingWarningDismissed && (
-                <div style={{ gridColumn: '1 / -1', background: '#fffbeb', border: '1.5px solid #f59e0b', borderRadius: '8px', padding: '12px 16px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>⚠️</span>
-                  <div style={{ flex: 1 }}>
-                    <p style={{ margin: '0 0 4px', fontWeight: 700, color: '#92400e', fontSize: '0.9rem' }}>You have an existing application</p>
-                    <p style={{ margin: 0, color: '#78350f', fontSize: '0.8125rem' }}>
-                      {existingApplications.length === 1
-                        ? `Application ${existingApplications[0].applicationCode || existingApplications[0].id} is still being reviewed.`
-                        : `You have ${existingApplications.length} applications currently under review.`}
-                      {' '}You can continue applying — we'll review all submissions.
-                    </p>
-                  </div>
-                  <button type="button" onClick={() => setExistingWarningDismissed(true)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#92400e', fontSize: '1rem', padding: '0 2px', flexShrink: 0 }}>✕</button>
-                </div>
-              )}
 
               <div className="form-section-label" style={{ gridColumn: '1 / -1', marginTop: '1rem', borderTop: '1px solid #ddd', paddingTop: '1rem' }}>
                 <h3>Your Location</h3>
@@ -534,6 +615,21 @@ export default function Apply() {
               <Select label="City / Town" options={[{ value: '', label: formData.state ? 'Select city' : 'Select state first' }, ...(STATE_CITIES[formData.state] || []).map((c) => ({ value: c, label: c }))]} value={formData.city} onChange={(e) => handleChange('city', e.target.value)} onBlur={() => setErrors((prev) => ({ ...prev, ...validateStep(1, formData) }))} error={errors.city} required />
               <Select label="LGA (Local Government Area)" options={[{ value: '', label: formData.state ? 'Select LGA' : 'Select state first' }, ...(STATE_LGAS[formData.state] || []).map((l) => ({ value: l, label: l }))]} value={formData.lga} onChange={(e) => handleChange('lga', e.target.value)} onBlur={() => setErrors((prev) => ({ ...prev, ...validateStep(1, formData) }))} error={errors.lga} required />
               <Input label="Home address (optional)" type="text" placeholder="Street, area" value={formData.homeAddress} onChange={(e) => handleChange('homeAddress', e.target.value)} onBlur={() => setErrors((prev) => ({ ...prev, ...validateStep(1, formData) }))} error={errors.homeAddress} />
+
+              <div style={{ gridColumn: '1 / -1', marginTop: '1rem', borderTop: '1px solid #ddd', paddingTop: '1rem' }}>
+                <details>
+                  <summary style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1e293b', cursor: 'pointer', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span>Social Media Profiles</span>
+                    <span style={{ fontSize: '0.78rem', color: '#6b7280', fontWeight: 400 }}>(optional — helps with verification)</span>
+                  </summary>
+                  <div className="form-grid" style={{ marginTop: '1rem' }}>
+                    <Input label="LinkedIn URL" type="url" placeholder="https://linkedin.com/in/yourname" value={formData.socialLinkedin} onChange={(e) => handleChange('socialLinkedin', e.target.value)} />
+                    <Input label="Instagram handle" type="text" placeholder="@yourhandle" value={formData.socialInstagram} onChange={(e) => handleChange('socialInstagram', e.target.value)} />
+                    <Input label="Facebook profile URL" type="url" placeholder="https://facebook.com/yourname" value={formData.socialFacebook} onChange={(e) => handleChange('socialFacebook', e.target.value)} />
+                    <Input label="X (Twitter) handle" type="text" placeholder="@yourhandle" value={formData.socialTwitter} onChange={(e) => handleChange('socialTwitter', e.target.value)} />
+                  </div>
+                </details>
+              </div>
 
               <div className="form-section-label" style={{ gridColumn: '1 / -1', marginTop: '1rem', borderTop: '1px solid #ddd', paddingTop: '1rem' }}>
                 <h3>Hospital / Clinic Details</h3>
@@ -1137,6 +1233,55 @@ export default function Apply() {
               <Select label="Employment sector (optional)" options={EMPLOYMENT_SECTOR_OPTIONS} value={formData.guarantorEmploymentSector} onChange={(e) => handleChange('guarantorEmploymentSector', e.target.value)} />
               <Input label="Employer name (optional)" type="text" value={formData.guarantorEmployerName} onChange={(e) => handleChange('guarantorEmployerName', e.target.value)} />
               <MoneyInput label="Monthly income (optional)" placeholder="₦ 0.00" value={formData.guarantorMonthlyIncome} onChange={(v) => handleChange('guarantorMonthlyIncome', v)} />
+
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label className="input-label">Guarantor government-issued ID <span style={{ color: '#6b7280', fontWeight: 400 }}>(optional)</span></label>
+                <p className="caption" style={{ marginTop: '0.25rem' }}>NIN slip, driver's licence, or international passport. PDF, JPG, or PNG.</p>
+                {formData.guarantorIdDocument ? (
+                  <div className="document-upload-file" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+                    <span className="document-file-name">{formData.guarantorIdDocument.fileName}</span>
+                    <span className="document-file-size" style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+                      ({formData.guarantorIdDocument.fileSize < 1024 * 1024
+                        ? `${(formData.guarantorIdDocument.fileSize / 1024).toFixed(1)} KB`
+                        : `${(formData.guarantorIdDocument.fileSize / (1024 * 1024)).toFixed(1)} MB`})
+                    </span>
+                    <button type="button" className="document-remove" style={{ marginLeft: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.875rem' }}
+                      onClick={() => handleChange('guarantorIdDocument', null)}>
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="document-upload-input"
+                    style={{ marginTop: '0.5rem', display: 'block' }}
+                    disabled={uploadingGuarantorDocument}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setUploadingGuarantorDocument(true)
+                      try {
+                        const uploaded = await uploadFileToCloudinary(file, { folder: 'carecova/guarantor-ids' })
+                        handleChange('guarantorIdDocument', {
+                          fileName: uploaded.fileName,
+                          fileSize: uploaded.fileSize,
+                          mimeType: uploaded.mimeType,
+                          url: uploaded.url,
+                          storageKey: uploaded.storageKey,
+                        })
+                      } catch (error) {
+                        setErrors((prev) => ({ ...prev, guarantorIdDocument: error.message || 'Failed to upload document' }))
+                      } finally {
+                        setUploadingGuarantorDocument(false)
+                        e.target.value = ''
+                      }
+                    }}
+                  />
+                )}
+                {uploadingGuarantorDocument && <span className="caption" style={{ display: 'block', marginTop: '0.4rem' }}>Uploading...</span>}
+                {errors.guarantorIdDocument && <span className="input-error">{errors.guarantorIdDocument}</span>}
+              </div>
             </div>
 
             <div className="form-section-label" style={{ gridColumn: '1 / -1', marginTop: '2rem', borderTop: '1px solid #ddd', paddingTop: '1.5rem' }}>
@@ -1221,6 +1366,7 @@ export default function Apply() {
                 <div className="review-item"><strong>Email:</strong> {formData.guarantorEmail || '—'}</div>
                 <div className="review-item"><strong>BVN:</strong> {formData.guarantorBvn || '—'}</div>
                 <div className="review-item"><strong>Relationship:</strong> {formData.guarantorRelationship || '—'}</div>
+                {formData.guarantorIdDocument && <div className="review-item"><strong>Guarantor ID:</strong> {formData.guarantorIdDocument.fileName}</div>}
               </div>
               {(formData.coBorrowers || []).length > 0 && (
                 <div className="review-card">
@@ -1240,7 +1386,50 @@ export default function Apply() {
               <div className="review-card consent-section">
                 <h3>Consent</h3>
                 <ConsentCheckbox id="consentDataProcessing" label="I consent to CareCova processing my personal and financial data." required checked={formData.consentDataProcessing} onChange={(e) => { handleChange('consentDataProcessing', e.target.checked); if (e.target.checked) handleChange('consentDataProcessingAt', new Date().toISOString()); }} error={errors.consentDataProcessing} />
-                <ConsentCheckbox id="consentTerms" label={<>I have read and accept the <Link to="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</Link>.</>} required checked={formData.consentTerms} onChange={(e) => { handleChange('consentTerms', e.target.checked); if (e.target.checked) handleChange('consentTermsAt', new Date().toISOString()); }} error={errors.consentTerms} />
+
+                <div style={{ marginTop: '1rem' }}>
+                  <p style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: 6 }}>Terms &amp; Conditions <span style={{ color: 'red' }}>*</span></p>
+                  <div
+                    onScroll={(e) => {
+                      const el = e.currentTarget
+                      if (!termsScrolled && el.scrollTop + el.clientHeight >= el.scrollHeight - 50) {
+                        setTermsScrolled(true)
+                      }
+                    }}
+                    style={{ height: 300, overflowY: 'scroll', border: '1.5px solid #e2e8f0', borderRadius: 8, padding: '14px 16px', fontSize: '0.8375rem', lineHeight: 1.7, color: '#374151', background: '#f8fafc' }}
+                  >
+                    <p style={{ fontWeight: 700, marginBottom: 8 }}>Please read the following carefully before accepting:</p>
+
+                    <p><strong>1. Eligibility</strong><br />You must be at least 18 years of age, a Nigerian resident with a valid NIN or BVN, have a verifiable source of income, and provide accurate and complete information in your application. CareCova reserves the right to decline applications that do not meet these criteria.</p>
+
+                    <p><strong>2. The Service</strong><br />CareCova acts as an intermediary platform connecting you with licensed healthcare financing partners. We do not directly provide loans. All financing is provided by our Financier partners under their own terms.</p>
+
+                    <p><strong>3. Application &amp; Information Accuracy</strong><br />You are required to provide truthful and accurate information. Providing false information may result in immediate cancellation of your application, termination of any financing arrangement, and referral to law enforcement or regulatory authorities.</p>
+
+                    <p><strong>4. Credit Assessment &amp; Data Sharing</strong><br />By submitting this application, you authorise CareCova to verify your identity using your BVN and/or NIN with authorised bureaus, conduct a credit check with licensed credit bureaus (including FirstCentral), access your bank statement data via open banking (Mono) where authorised, and share your data with Financier partners for credit assessment purposes.</p>
+
+                    <p><strong>5. Loan Terms &amp; Repayment</strong><br />The specific loan amount, interest rate, fees, and repayment schedule will be communicated by the Financier before disbursement. You are responsible for making repayments on the agreed schedule, ensuring your repayment account has sufficient funds on due dates, and notifying CareCova or the Financier promptly if you are unable to make a payment.</p>
+
+                    <p><strong>6. Healthcare Provider</strong><br />CareCova is not responsible for the quality, safety, or outcomes of any medical treatment or procedure received. Any dispute regarding medical services must be resolved directly with the healthcare provider.</p>
+
+                    <p><strong>7. Guarantor Obligations</strong><br />By including a guarantor in your application, you confirm that the guarantor has agreed to act as guarantor and understands that they may be held liable for repayment of the loan if you default.</p>
+
+                    <p><strong>8. Intellectual Property</strong><br />All content on the CareCova platform is the exclusive property of CareCova and may not be reproduced, distributed, or used without prior written consent.</p>
+
+                    <p><strong>9. Limitation of Liability</strong><br />CareCova's liability in connection with any financing facilitated through the platform is limited to the extent permitted by applicable law. We are not liable for any indirect, consequential, or incidental damages arising from use of the platform.</p>
+
+                    <p><strong>10. Governing Law</strong><br />These Terms are governed by the laws of the Federal Republic of Nigeria. Any disputes shall be subject to the exclusive jurisdiction of the courts of Nigeria.</p>
+
+                    <p style={{ marginTop: 12, fontStyle: 'italic', color: '#6b7280' }}>For the full Terms &amp; Conditions, visit <Link to="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb' }}>carecova.com/terms</Link>.</p>
+                  </div>
+                  {!termsScrolled && (
+                    <p style={{ fontSize: '0.78rem', color: '#f59e0b', margin: '5px 0 0', fontWeight: 600 }}>Scroll to the bottom to accept</p>
+                  )}
+                </div>
+
+                <div style={{ marginTop: 10, opacity: termsScrolled ? 1 : 0.4, pointerEvents: termsScrolled ? 'auto' : 'none' }}>
+                  <ConsentCheckbox id="consentTerms" label={<>I have read and accept the <Link to="/terms" target="_blank" rel="noopener noreferrer">Terms and Conditions</Link>.</>} required checked={formData.consentTerms} onChange={(e) => { if (!termsScrolled) return; handleChange('consentTerms', e.target.checked); if (e.target.checked) handleChange('consentTermsAt', new Date().toISOString()); }} error={errors.consentTerms} />
+                </div>
               </div>
             </div>
           </div>
@@ -1270,6 +1459,7 @@ export default function Apply() {
                   </strong>
                   <p className="customer-welcome-id-hint">Save this reference to track your application. A confirmation has been sent to your email.</p>
                 </div>
+                <ReferralCodeDisplay loanId={loanId} />
                 <div className="customer-welcome-next">
                   <h3>Your application journey</h3>
                   <ApplicationStages status="pending" submittedAt={new Date().toISOString()} />
@@ -1307,7 +1497,28 @@ export default function Apply() {
 
         <section className="section">
           <div className="container">
-            {resumableDraft && (
+            {existingApplications.length > 0 ? (
+              <div style={{ maxWidth: 560, margin: '0 auto', textAlign: 'center', padding: '2.5rem 1.5rem' }}>
+                <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#fee2e2', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', fontSize: '2rem' }}>🔒</div>
+                <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.4rem', color: '#1e293b' }}>You already have an active application</h2>
+                <p style={{ color: '#64748b', fontSize: '0.9375rem', margin: '0 0 1.5rem', lineHeight: 1.6 }}>
+                  You cannot submit a new application while you have one currently in progress or an active loan. Please wait for your current application to be fully resolved.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: '1.5rem' }}>
+                  {existingApplications.map((app) => (
+                    <div key={app.id} style={{ background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: 10, padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left' }}>
+                      <div>
+                        <p style={{ margin: 0, fontWeight: 700, fontSize: '0.9rem', color: '#1e293b' }}>{app.applicationCode || app.id}</p>
+                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#64748b', textTransform: 'capitalize' }}>Status: {(app.status || '').replace(/_/g, ' ')}</p>
+                      </div>
+                      <a href={`/track?ref=${app.applicationCode || app.id}`} style={{ background: '#2563eb', color: '#fff', borderRadius: 7, padding: '7px 14px', fontSize: '0.8125rem', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>Track</a>
+                    </div>
+                  ))}
+                </div>
+                <p style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>If you believe this is an error, contact <a href="mailto:support@carecova.com" style={{ color: '#2563eb' }}>support@carecova.com</a>.</p>
+              </div>
+            ) : null}
+            {existingApplications.length === 0 && resumableDraft && (
               <div style={{ background: '#fffbeb', border: '1.5px solid #f59e0b', borderRadius: '10px', padding: '14px 18px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
                 <div>
                   <p style={{ margin: 0, fontWeight: 700, color: '#92400e', fontSize: '0.9375rem' }}>You have an unfinished application</p>
@@ -1346,25 +1557,29 @@ export default function Apply() {
                 </div>
               </div>
             )}
-            <ProgressIndicator currentStep={currentStep} totalSteps={TOTAL_STEPS} />
+            {existingApplications.length === 0 && (
+              <>
+                <ProgressIndicator currentStep={currentStep} totalSteps={TOTAL_STEPS} />
 
-            <form className="apply-form-wizard glass-card" style={{ padding: '2rem', marginTop: '1rem' }} onSubmit={handleSubmit}>
-              {renderStep()}
+                <form className="apply-form-wizard glass-card" style={{ padding: '2rem', marginTop: '1rem' }} onSubmit={handleSubmit}>
+                  {renderStep()}
 
-              {errors.submit && (
-                <div className="error-message">{errors.submit}</div>
-              )}
+                  {errors.submit && (
+                    <div className="error-message">{errors.submit}</div>
+                  )}
 
-              <StepNavigation
-                currentStep={currentStep}
-                totalSteps={TOTAL_STEPS}
-                onPrevious={handlePrevious}
-                onNext={handleNext}
-                onSave={handleSaveDraft}
-                canProceed={canProceed}
-                isLoading={loading}
-              />
-            </form>
+                  <StepNavigation
+                    currentStep={currentStep}
+                    totalSteps={TOTAL_STEPS}
+                    onPrevious={handlePrevious}
+                    onNext={handleNext}
+                    onSave={handleSaveDraft}
+                    canProceed={canProceed}
+                    isLoading={loading}
+                  />
+                </form>
+              </>
+            )}
           </div>
         </section>
       </main>

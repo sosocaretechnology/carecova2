@@ -537,7 +537,8 @@ export const loanService = {
       const params = new URLSearchParams({ phone: phone.trim() })
       const list = await request(`/loan-applications/customer/loans?${params}`)
       const items = Array.isArray(list) ? list : (list?.items || list?.data || [])
-      const ACTIVE_STATUSES = ['submitted', 'pending', 'pending_stage1', 'pending_admin_review', 'incomplete', 'first_stage_review']
+      const ACTIVE_STATUSES = ['submitted', 'pending', 'pending_stage1', 'pending_admin_review', 'incomplete', 'first_stage_review', 'approved', 'active', 'reapplication_requested', 'reapplication_declined']
+      // reapplication_approved is NOT blocked — user is explicitly cleared to reapply
       return items.map(normalizeLoan).filter((l) => ACTIVE_STATUSES.includes((l.status || '').toLowerCase()))
     } catch {
       return []
