@@ -20,6 +20,7 @@ export default function RequestDocumentsModal({ loanId, applicantEmail, onClose,
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [uploadLink, setUploadLink] = useState('')
 
   const toggleDoc = (key) => {
     setSelected((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -49,6 +50,9 @@ export default function RequestDocumentsModal({ loanId, applicantEmail, onClose,
     setError('')
     try {
       const result = await adminService.requestDocuments(loanId, { documents: docs, message: message.trim() || undefined })
+      // Extract upload link from backend response if available
+      const link = result?.uploadUrl || result?.data?.uploadUrl || ''
+      if (link) setUploadLink(link)
       onSuccess(result)
     } catch (err) {
       setError(err.message || 'Failed to send document request.')
@@ -126,6 +130,17 @@ export default function RequestDocumentsModal({ loanId, applicantEmail, onClose,
               style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', fontSize: '0.875rem', border: '1px solid #d1d5db', borderRadius: '6px', resize: 'vertical' }}
             />
           </div>
+
+          {uploadLink && (
+            <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '6px', padding: '10px 12px', marginBottom: '12px' }}>
+              <p style={{ margin: '0 0 6px', fontSize: '0.8125rem', fontWeight: 600, color: '#065f46' }}>Upload link generated:</p>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <input readOnly value={uploadLink} style={{ flex: 1, fontSize: '0.75rem', padding: '5px 8px', border: '1px solid #d1fae5', borderRadius: '4px', background: '#fff', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis' }} />
+                <button type="button" onClick={() => navigator.clipboard.writeText(uploadLink)} style={{ padding: '5px 10px', background: '#10b981', color: '#fff', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600, whiteSpace: 'nowrap' }}>Copy</button>
+              </div>
+              <p style={{ margin: '5px 0 0', fontSize: '0.75rem', color: '#6b7280' }}>Share this link with the applicant if the email was not received.</p>
+            </div>
+          )}
 
           {error && <p style={{ color: '#dc2626', fontSize: '0.8125rem', marginBottom: '12px' }}>{error}</p>}
 

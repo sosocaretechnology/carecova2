@@ -624,7 +624,13 @@ export default function ApplicationDetail() {
                 applicantEmail={loan.email}
                 onClose={() => setShowRequestDocs(false)}
                 onSuccess={(updated) => {
-                    setLoan({ ...updated, affordability: loan.affordability, riskFlags: loan.riskFlags })
+                    // Merge backend response safely — it may return partial data or just { message, uploadToken }
+                    if (updated && updated.id) {
+                        setLoan((prev) => ({ ...prev, ...updated, affordability: prev.affordability, riskFlags: prev.riskFlags }))
+                    } else {
+                        // Backend returned a non-loan response — just reload
+                        loadLoanDetails({ silent: true })
+                    }
                     setShowRequestDocs(false)
                     openFeedback('Documents Requested', loan.email ? `Upload link sent to ${loan.email}` : 'Upload link generated — no email on file.')
                 }}

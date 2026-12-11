@@ -2116,9 +2116,10 @@ export const adminService = {
   requestDocuments: async (loanId, { documents, message } = {}) => {
     requireBackendFeature('Request documents')
     const trimmed = assertBackendLoanId(loanId, 'Request documents')
+    const uploadBaseUrl = `${window.location.origin}/upload-documents`
     return adminRequest(`/admin/loan-applications/${encodeURIComponent(trimmed)}/request-documents`, {
       method: 'POST',
-      body: JSON.stringify({ documents, message }),
+      body: JSON.stringify({ documents, message, uploadBaseUrl }),
     })
   },
 
