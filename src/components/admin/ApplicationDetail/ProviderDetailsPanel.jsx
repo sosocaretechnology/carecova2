@@ -77,14 +77,15 @@ export default function ProviderDetailsPanel({ loan, onUpdated }) {
   }
 
   const p = providerRecord || {}
+  const lp = loan?.provider || {}
 
-  // Prefer provider record fields; fall back to loan fields
-  const accountNumber = p.accountNumber || loan?.providerAccountNumber || null
-  const accountName   = p.accountName   || loan?.providerAccountName   || null
-  const bankCode      = p.bankCode      || p.bankName                  || loan?.providerBankCode || null
-  const address       = p.address       || loan?.hospitalAddress        || null
-  const providerPhone = p.phone         || loan?.hospitalPhone          || null
-  const providerEmail = p.email         || loan?.hospitalEmail          || null
+  // Prefer provider record fields; fall back to nested loan.provider, then top-level loan fields
+  const accountNumber = p.accountNumber || lp.accountNumber || loan?.providerAccountNumber || null
+  const accountName   = p.accountName   || lp.accountName   || loan?.providerAccountName   || null
+  const bankCode      = p.bankCode      || p.bankName       || lp.bankCode || lp.bankName  || loan?.providerBankCode || null
+  const address       = p.address       || lp.address       || loan?.hospitalAddress        || null
+  const providerPhone = p.phone         || lp.phone         || loan?.hospitalPhone          || null
+  const providerEmail = p.email         || lp.email         || loan?.hospitalEmail          || null
 
   const hasBankDetails   = !!(accountNumber && accountName && bankCode)
   const hasDoctorDetails = !!(form.doctorName && form.doctorPhone)
@@ -97,7 +98,7 @@ export default function ProviderDetailsPanel({ loan, onUpdated }) {
           <div>
             <h3 style={{ margin: '0 0 4px', fontSize: '0.9375rem', fontWeight: 700, color: '#111827' }}>No Hospital Linked</h3>
             <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b' }}>
-              Link a hospital from the P2Vest panel below before submitting to Pitoverse. The hospital's bank account details will be verified here before submission.
+              Link a hospital from the P2Vest panel below before submitting. The hospital's bank account details will be verified here before submission.
             </p>
           </div>
         </div>
@@ -164,7 +165,7 @@ export default function ProviderDetailsPanel({ loan, onUpdated }) {
         {!hasBankDetails && (
           <div style={{ padding: '8px 10px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', marginBottom: '10px' }}>
             <p style={{ margin: 0, fontSize: '0.8125rem', color: '#dc2626', fontWeight: 600 }}>
-              ⚠ One or more bank fields are missing. Go to Provider Management → edit this hospital to add the account number, account name, and bank code before submitting to Pitoverse.
+              ⚠ One or more bank fields are missing. Go to Provider Management → edit this hospital to add the account number, account name, and bank code before submitting to P2Vest.
             </p>
           </div>
         )}

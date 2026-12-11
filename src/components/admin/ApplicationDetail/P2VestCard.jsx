@@ -422,10 +422,10 @@ export default function P2VestCard({ loan, onUpdated }) {
         <div style={{ padding: '14px', borderRadius: '10px', background: '#fffbeb', border: '2px solid #f59e0b', marginTop: '4px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
             <AlertCircle size={16} color="#d97706" />
-            <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#92400e' }}>Review before submitting to Pitoverse</span>
+            <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#92400e' }}>Review before submitting to P2Vest</span>
           </div>
           <p style={{ margin: '0 0 12px', fontSize: '0.8125rem', color: '#78350f' }}>
-            Confirm the details below are correct. Once submitted, Pitoverse will disburse funds to the hospital account shown — this cannot be reversed.
+            Confirm the details below are correct. Once submitted, P2Vest will disburse funds to the hospital account shown — this cannot be reversed.
           </p>
 
           <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden', marginBottom: '12px' }}>
@@ -489,7 +489,7 @@ export default function P2VestCard({ loan, onUpdated }) {
               style={{ marginTop: '2px', flexShrink: 0 }}
             />
             <span style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: '1.4' }}>
-              I have verified the hospital name and <strong>account number above are correct</strong>. I authorise submission to Pitoverse.
+              I have verified the hospital name and <strong>account number above are correct</strong>. I authorise submission to P2Vest.
             </span>
           </label>
 
@@ -512,7 +512,7 @@ export default function P2VestCard({ loan, onUpdated }) {
               }}
             >
               {submitting ? <RefreshCw size={15} className="spin" /> : <Send size={15} />}
-              {submitting ? 'Submitting…' : 'Confirm & Submit to Pitoverse'}
+              {submitting ? 'Submitting…' : 'Confirm & Submit to P2Vest'}
             </button>
           </div>
         </div>
