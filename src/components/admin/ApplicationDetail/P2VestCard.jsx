@@ -82,6 +82,8 @@ export default function P2VestCard({ loan, onUpdated }) {
     email:    loan?.guarantor?.email    || loan?.guarantorEmail || loan?.coBorrower?.email || '',
     bvn:      loan?.guarantor?.bvn      || loan?.guarantorBvn   || loan?.coBorrower?.bvn   || '',
   })
+  const [confirmStep, setConfirmStep] = useState(false)
+  const [detailsConfirmed, setDetailsConfirmed] = useState(false)
 
   const decision = loan?.p2vestDecision
   const hasDecision = !!decision?.decisionStatus
@@ -92,11 +94,22 @@ export default function P2VestCard({ loan, onUpdated }) {
   const linkedProvider = loan?.providerName || loan?.provider?.name
   const hasVirtualAccount = !!loan?.p2vestVirtualAccountNumber
 
+  const linkedProviderFull = providers.find(
+    (p) => (p.id || p._id) === (loan?.provider?.id || loan?.provider?._id || loan?.suggestedHospitalId)
+  )
+
   useEffect(() => {
     adminService.getProviders().then(setProviders).catch(() => {})
   }, [])
 
-  const handleSubmit = async () => {
+  const handleRequestSubmit = () => {
+    setConfirmStep(true)
+    setDetailsConfirmed(false)
+    setError('')
+    setSuccess('')
+  }
+
+  const handleConfirmedSubmit = async () => {
     setError('')
     setSuccess('')
     setSubmitting(true)
@@ -105,9 +118,12 @@ export default function P2VestCard({ loan, onUpdated }) {
       setSuccess('Application submitted to P2Vest. The credit decision will appear here shortly.')
       setBvnInput('')
       setGuarantorInput({ fullName: '', phone: '', email: '', bvn: '' })
+      setConfirmStep(false)
+      setDetailsConfirmed(false)
       onUpdated?.()
     } catch (err) {
       setError(err.message || 'Failed to submit to P2Vest')
+      setConfirmStep(false)
     } finally {
       setSubmitting(false)
     }
@@ -401,20 +417,123 @@ export default function P2VestCard({ loan, onUpdated }) {
         </div>
       </div>
 
-      {/* Submit / re-submit button */}
-      <button
-        onClick={handleSubmit}
-        disabled={submitting || !loan?.id}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '10px', borderRadius: '8px', border: 'none', background: submitting ? '#93c5fd' : 'linear-gradient(135deg,#2563eb,#1d4ed8)', color: '#fff', fontSize: '0.875rem', fontWeight: 600, cursor: submitting ? 'wait' : 'pointer' }}
-      >
-        {submitting ? <RefreshCw size={15} className="spin" /> : <Send size={15} />}
-        {hasRequestId ? 'Re-submit to P2Vest' : 'Submit to P2Vest'}
-      </button>
+      {/* Pre-submission review gate */}
+      {confirmStep ? (
+        <div style={{ padding: '14px', borderRadius: '10px', background: '#fffbeb', border: '2px solid #f59e0b', marginTop: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+            <AlertCircle size={16} color="#d97706" />
+            <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#92400e' }}>Review before submitting to Pitoverse</span>
+          </div>
+          <p style={{ margin: '0 0 12px', fontSize: '0.8125rem', color: '#78350f' }}>
+            Confirm the details below are correct. Once submitted, Pitoverse will disburse funds to the hospital account shown — this cannot be reversed.
+          </p>
 
-      {hasRequestId && (
-        <p style={{ margin: '8px 0 0', fontSize: '0.75rem', color: '#9ca3af', textAlign: 'center' }}>
-          Request ID: {loan.p2vestRequestId}
-        </p>
+          <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'hidden', marginBottom: '12px' }}>
+            {/* Hospital / disbursement account */}
+            <div style={{ padding: '10px 12px', borderBottom: '1px solid #f1f5f9' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#94a3b8', marginBottom: '6px' }}>Hospital &amp; Disbursement Account</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '4px 10px', fontSize: '0.8125rem' }}>
+                <span style={{ color: '#6b7280' }}>Hospital</span>
+                <span style={{ fontWeight: 600, color: linkedProvider ? '#111827' : '#dc2626' }}>{linkedProvider || '⚠ Not linked'}</span>
+                <span style={{ color: '#6b7280' }}>Acct Number</span>
+                <span style={{ fontWeight: 700, color: linkedProviderFull?.accountNumber ? '#111827' : '#dc2626', fontFamily: 'monospace' }}>
+                  {linkedProviderFull?.accountNumber || '⚠ Missing — cannot submit'}
+                </span>
+                <span style={{ color: '#6b7280' }}>Acct Name</span>
+                <span style={{ fontWeight: 600, color: linkedProviderFull?.accountName ? '#111827' : '#dc2626' }}>
+                  {linkedProviderFull?.accountName || '⚠ Missing'}
+                </span>
+                <span style={{ color: '#6b7280' }}>Bank</span>
+                <span style={{ color: '#374151' }}>{linkedProviderFull?.bankCode || linkedProviderFull?.bankName || '—'}</span>
+              </div>
+            </div>
+
+            {/* Doctor contact */}
+            <div style={{ padding: '10px 12px', borderBottom: '1px solid #f1f5f9' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#94a3b8', marginBottom: '6px' }}>Treating Doctor</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '4px 10px', fontSize: '0.8125rem' }}>
+                <span style={{ color: '#6b7280' }}>Name</span>
+                <span style={{ color: '#374151' }}>{loan?.doctorName || loan?.providerContact?.doctorName || <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Not provided</span>}</span>
+                <span style={{ color: '#6b7280' }}>Phone</span>
+                <span style={{ color: '#374151' }}>{loan?.doctorPhone || loan?.providerContact?.doctorPhone || <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Not provided</span>}</span>
+                <span style={{ color: '#6b7280' }}>Email</span>
+                <span style={{ color: '#374151' }}>{loan?.doctorEmail || loan?.providerContact?.doctorEmail || <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Not provided</span>}</span>
+              </div>
+            </div>
+
+            {/* Patient */}
+            <div style={{ padding: '10px 12px' }}>
+              <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#94a3b8', marginBottom: '6px' }}>Patient</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '4px 10px', fontSize: '0.8125rem' }}>
+                <span style={{ color: '#6b7280' }}>Full Name</span>
+                <span style={{ color: '#374151' }}>{loan?.fullName || loan?.patientName || '—'}</span>
+                <span style={{ color: '#6b7280' }}>BVN</span>
+                <span style={{ fontFamily: 'monospace', color: '#374151' }}>{bvnInput || loan?.bvn || <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Not provided</span>}</span>
+              </div>
+            </div>
+          </div>
+
+          {!linkedProviderFull?.accountNumber && (
+            <div style={{ padding: '8px 10px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', marginBottom: '10px' }}>
+              <p style={{ margin: 0, fontSize: '0.8125rem', color: '#dc2626', fontWeight: 600 }}>
+                Cannot submit — the hospital's account number is missing. Update it in Provider Management first.
+              </p>
+            </div>
+          )}
+
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', marginBottom: '12px' }}>
+            <input
+              type="checkbox"
+              checked={detailsConfirmed}
+              onChange={(e) => setDetailsConfirmed(e.target.checked)}
+              style={{ marginTop: '2px', flexShrink: 0 }}
+            />
+            <span style={{ fontSize: '0.8125rem', color: '#374151', lineHeight: '1.4' }}>
+              I have verified the hospital name and <strong>account number above are correct</strong>. I authorise submission to Pitoverse.
+            </span>
+          </label>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              onClick={() => { setConfirmStep(false); setDetailsConfirmed(false) }}
+              style={{ flex: 1, padding: '9px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', color: '#374151', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Back
+            </button>
+            <button
+              onClick={handleConfirmedSubmit}
+              disabled={submitting || !detailsConfirmed || !linkedProviderFull?.accountNumber}
+              style={{
+                flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
+                padding: '9px', borderRadius: '8px', border: 'none',
+                background: (submitting || !detailsConfirmed || !linkedProviderFull?.accountNumber)
+                  ? '#fca5a5' : 'linear-gradient(135deg,#dc2626,#b91c1c)',
+                color: '#fff', fontSize: '0.875rem', fontWeight: 700, cursor: (submitting || !detailsConfirmed) ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {submitting ? <RefreshCw size={15} className="spin" /> : <Send size={15} />}
+              {submitting ? 'Submitting…' : 'Confirm & Submit to Pitoverse'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Submit / re-submit button */}
+          <button
+            onClick={handleRequestSubmit}
+            disabled={!loan?.id}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '10px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg,#2563eb,#1d4ed8)', color: '#fff', fontSize: '0.875rem', fontWeight: 600, cursor: 'pointer' }}
+          >
+            <Send size={15} />
+            {hasRequestId ? 'Re-submit to P2Vest' : 'Submit to P2Vest'}
+          </button>
+
+          {hasRequestId && (
+            <p style={{ margin: '8px 0 0', fontSize: '0.75rem', color: '#9ca3af', textAlign: 'center' }}>
+              Request ID: {loan.p2vestRequestId}
+            </p>
+          )}
+        </>
       )}
     </div>
   )

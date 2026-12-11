@@ -1845,12 +1845,21 @@ export const adminService = {
   getDisbursementQueue: async () => {
     const session = getStoredSession()
     if (USE_BACKEND && session?.accessToken) {
-      // Only applications that are credit-approved and awaiting disbursement
-      const all = await adminService.getAllLoans({
-        requireBackend: true,
-        status: 'approved,approved_for_disbursement',
-      })
-      return all.filter((l) => (l.disbursementStatus || 'pending') === 'pending')
+      const all = await adminService.getAllLoans({ requireBackend: true })
+      // Standard queue: credit-approved, waiting for manual disbursement
+      const standard = all.filter(
+        (l) =>
+          ['approved', 'approved_for_disbursement'].includes(l.status) &&
+          (l.disbursementStatus || 'pending') === 'pending' &&
+          !l.p2vestLoanId,
+      )
+      // P2Vest queue: accepted by P2Vest, awaiting P2Vest disbursement confirmation
+      const p2vestLoans = all.filter(
+        (l) =>
+          l.p2vestLoanId &&
+          l.disbursementStatus !== 'confirmed',
+      )
+      return [...standard, ...p2vestLoans]
     }
     const loans = await loanService.getAllApplications()
     return loans.filter((l) => ['pending_disbursement', 'approved', 'disbursement_processing', 'need_more_info'].includes(l.status))
@@ -2158,6 +2167,47 @@ export const adminService = {
     return adminRequest(`/partners/p2vest/loans/${encodeURIComponent(trimmed)}/wallet`)
   },
 
+  pollP2VestLoanStatus: async (loanId) => {
+    requireBackendFeature('P2Vest status poll')
+    const trimmed = assertBackendLoanId(loanId, 'P2Vest status poll')
+    // Try dedicated status endpoint first; fall back to loan refresh
+    const candidates = [
+      `/partners/p2vest/loans/${encodeURIComponent(trimmed)}/status`,
+      `/admin/loan-applications/${encodeURIComponent(trimmed)}`,
+    ]
+    let lastErr
+    for (const path of candidates) {
+      try {
+        return await adminRequest(path)
+      } catch (err) {
+        lastErr = err
+        if (!looksLikeMissingRouteError(err)) break
+      }
+    }
+    throw lastErr || new Error('Unable to poll P2Vest status')
+  },
+
+  markP2VestDisbursedManually: async (loanId, note) => {
+    requireBackendFeature('Manual P2Vest disbursement mark')
+    const trimmed = assertBackendLoanId(loanId, 'Manual P2Vest disbursement mark')
+    const candidates = [
+      { path: `/partners/p2vest/loans/${encodeURIComponent(trimmed)}/mark-disbursed`, method: 'POST' },
+      { path: `/admin/loan-applications/${encodeURIComponent(trimmed)}/mark-disbursed`, method: 'POST' },
+      { path: `/admin/loan-applications/${encodeURIComponent(trimmed)}`, method: 'PATCH' },
+    ]
+    const body = JSON.stringify({ disbursementStatus: 'confirmed', disbursementNote: note, markedManually: true })
+    let lastErr
+    for (const { path, method } of candidates) {
+      try {
+        return await adminRequest(path, { method, body })
+      } catch (err) {
+        lastErr = err
+        if (!looksLikeMissingRouteError(err)) break
+      }
+    }
+    throw lastErr || new Error('Backend does not yet have a mark-disbursed endpoint. Implement POST /partners/p2vest/loans/:id/mark-disbursed or PATCH /admin/loan-applications/:id.')
+  },
+
   assignProviderToLoan: async (loanId, providerId) => {
     requireBackendFeature('Assign provider')
     const trimmed = assertBackendLoanId(loanId, 'Assign provider')
@@ -2165,6 +2215,38 @@ export const adminService = {
       method: 'POST',
       body: JSON.stringify({ providerId }),
     })
+  },
+
+  getProviderById: async (providerId) => {
+    const session = getStoredSession()
+    if (!USE_BACKEND || !session?.accessToken) return null
+    const trimmed = String(providerId || '').trim()
+    if (!trimmed) return null
+    return adminRequest(`/admin/providers/${encodeURIComponent(trimmed)}`)
+  },
+
+  updateLoanProviderContact: async (loanId, data) => {
+    requireBackendFeature('Update provider contact')
+    const trimmed = assertBackendLoanId(loanId, 'Update provider contact')
+    const base = `/admin/loan-applications/${encodeURIComponent(trimmed)}`
+    const candidates = [
+      { path: `${base}/provider-contact`, method: 'PATCH' },
+      { path: `${base}/provider-contact`, method: 'POST' },
+      { path: base,                        method: 'PATCH' },
+    ]
+    let lastErr
+    for (const { path, method } of candidates) {
+      try {
+        return await adminRequest(path, { method, body: JSON.stringify(data) })
+      } catch (err) {
+        lastErr = err
+        if (!looksLikeMissingRouteError(err)) break
+      }
+    }
+    throw lastErr || new Error(
+      'The backend does not yet have an endpoint to update provider contact details. ' +
+      'Please implement PATCH /admin/loan-applications/:id/provider-contact or PATCH /admin/loan-applications/:id.'
+    )
   },
 
   updateProviderStatus: async (providerId, statusOrActive) => {

@@ -501,12 +501,6 @@ export default function MonoInformedDecisionModal({ open, onClose, loan }) {
           },
         }
       })
-
-      const refreshedOverview = await adminService.getMonoInformedDecisionForLoan(
-        loan.id,
-        { ...payload, forceRefresh: false },
-      )
-      setReport(refreshedOverview)
     } catch (err) {
       setError(err.message || `Unable to fetch ${SECTION_LABELS[sectionKey]} data`)
     } finally {

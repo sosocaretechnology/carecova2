@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import {
   AlertCircle,
   ArrowDownRight,
@@ -222,7 +222,7 @@ function ComparisonCard({ label, current, previous, currency, inverse = false })
 
 export default function TransactionExplorer({ loan }) {
   const [dataset, setDataset] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [periodMonths, setPeriodMonths] = useState(6)
@@ -250,16 +250,6 @@ export default function TransactionExplorer({ loan }) {
     }
   }
 
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    setError('')
-    adminService.getMonoTransactionAnalysis(loan.id)
-      .then((result) => { if (active) setDataset(result) })
-      .catch((err) => { if (active) setError(err.message || 'Could not load Mono transaction data') })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [loan.id])
 
   const transactions = Array.isArray(dataset?.transactions) ? dataset.transactions : []
   const currency = dataset?.metadata?.currency || transactions[0]?.currency || 'NGN'
@@ -401,6 +391,21 @@ export default function TransactionExplorer({ loan }) {
   }
 
   if (loading) return <div className="tx-loading"><span className="tx-spinner" />Loading bank transactions…</div>
+
+  if (!dataset && !error) {
+    return (
+      <section className="tx-explorer">
+        <div className="tx-empty-state">
+          <BarChart3 size={28} />
+          <h3>Transaction analysis not loaded</h3>
+          <p>Load the saved analysis on demand. This does not call Mono — it reads data already stored from the last statement fetch.</p>
+          <button className="tx-button tx-button--primary" onClick={() => loadData()}>
+            Load analysis
+          </button>
+        </div>
+      </section>
+    )
+  }
 
   if (error && !dataset) {
     return (

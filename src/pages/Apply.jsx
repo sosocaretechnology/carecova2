@@ -383,7 +383,6 @@ export default function Apply() {
       },
       // Co-borrowers (separate from guarantor)
       coBorrowers: formData.coBorrowers || [],
-      coBorrower: null,
       // Grouping payload structure as requested
       location: {
         state: formData.state,

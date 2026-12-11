@@ -154,11 +154,6 @@ export default function InformedDecision() {
           },
         }
       })
-      const refreshedOverview = await adminService.getMonoInformedDecisionForLoan(
-        loan.id,
-        { ...payload, forceRefresh: false },
-      )
-      setReport(refreshedOverview)
     } catch (err) {
       setError(err.message || `Unable to fetch section data`)
     } finally {
