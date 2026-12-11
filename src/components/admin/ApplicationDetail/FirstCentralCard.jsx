@@ -291,7 +291,7 @@ export default function FirstCentralCard({ loan, onUpdated, storedResult, stored
             <InfoRow label="Total Overdue" value={guarantorResult.totalOverdue != null ? `₦${fmt(guarantorResult.totalOverdue)}` : '—'} highlight={guarantorResult.totalOverdue > 0 ? '#ef4444' : '#10b981'} />
             {guarantorResult._isMock && (
               <div style={{ marginTop: '10px', padding: '7px 10px', background: '#fef9c3', borderRadius: '7px', fontSize: '0.72rem', color: '#a16207', fontWeight: 600 }}>
-                ⚠ This is UAT mock data. Connect backend to fetch live bureau results.
+                ⚠ {guarantorResult._reason || 'This is UAT mock data. Connect backend to fetch live bureau results.'}
               </div>
             )}
           </>

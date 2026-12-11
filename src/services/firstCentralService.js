@@ -161,17 +161,20 @@ export const firstCentralService = {
         headers,
         body: JSON.stringify({ bvn: guarantorBvn }),
       })
-      if (res.status !== 404) {
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}))
-          throw new Error(err?.message || `Guarantor bureau check failed (${res.status})`)
-        }
-        const data = await res.json()
-        if (data?.error) throw new Error(data.error)
-        return data
+      if (res.status === 404) {
+        // Backend doesn't have this endpoint yet — return a mock result rather than
+        // falling through to a direct browser-to-FC call (blocked by CORS in production).
+        return { ...buildMockResult(guarantorBvn), _isMock: true, _reason: 'Backend guarantor-check endpoint not yet implemented.' }
       }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err?.message || `Guarantor bureau check failed (${res.status})`)
+      }
+      const data = await res.json()
+      if (data?.error) throw new Error(data.error)
+      return data
     }
-    // Fall through to direct UAT call
+    // No backend — direct UAT call (local dev only)
     try {
       const token = await getToken()
       const match = await matchConsumer(token, guarantorBvn)
