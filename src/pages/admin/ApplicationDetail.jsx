@@ -1,6 +1,52 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { adminService } from '../../services/adminService'
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+
+async function openDocument(url, fileName, download = false) {
+  if (!url) return
+  const isBackendUrl = API_BASE_URL && url.startsWith(API_BASE_URL)
+  if (isBackendUrl) {
+    try {
+      const session = JSON.parse(localStorage.getItem('carecova_admin_session') || '{}')
+      const token = session?.accessToken
+      const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      if (!res.ok) throw new Error(`Server returned ${res.status}`)
+      const blob = await res.blob()
+      const blobUrl = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = blobUrl
+      if (download && fileName) a.download = fileName
+      else a.target = '_blank'
+      document.body.appendChild(a)
+      a.click()
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(blobUrl) }, 1000)
+    } catch (err) {
+      alert(`Could not open document: ${err.message}\n\nURL: ${url}`)
+    }
+  } else {
+    if (download) {
+      // For cross-origin URLs, fetch and create local blob for download
+      try {
+        const res = await fetch(url)
+        if (!res.ok) throw new Error(`${res.status}`)
+        const blob = await res.blob()
+        const blobUrl = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = blobUrl
+        a.download = fileName || 'document'
+        document.body.appendChild(a)
+        a.click()
+        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(blobUrl) }, 1000)
+      } catch {
+        window.open(url, '_blank')
+      }
+    } else {
+      window.open(url, '_blank')
+    }
+  }
+}
 import { auditService } from '../../services/auditService'
 import { useAuth } from '../../hooks/useAuth'
 import { computeAffordability, computeRiskFlags } from '../../utils/affordabilityEngine'
@@ -76,6 +122,13 @@ export default function ApplicationDetail() {
         try {
             if (!silent) setLoading(true)
             const found = await adminService.getLoanById(id)
+            // Diagnostic: log document URLs to console for debugging
+            if (found?.documents || found?.documentRequests?.length) {
+                console.log('[CareCova] Document URLs:', {
+                    submitted: Object.fromEntries(Object.entries(found.documents || {}).map(([k,v]) => [k, v?.url])),
+                    requested: (found.documentRequests || []).map(d => ({ key: d.key, status: d.status, fileUrl: d.fileUrl })),
+                })
+            }
             setLoan({
                 ...found,
                 affordability: computeAffordability(found),
@@ -419,8 +472,8 @@ export default function ApplicationDetail() {
                                             </div>
                                             {hasUrl && (
                                                 <div className="cc-doc-actions">
-                                                    <a href={doc.url} target="_blank" rel="noopener noreferrer" className="cc-doc-link-view">View</a>
-                                                    <a href={doc.url} download={doc.fileName} className="cc-doc-link-download">Download</a>
+                                                    <button onClick={() => openDocument(doc.url, doc.fileName)} className="cc-doc-link-view">View</button>
+                                                    <button onClick={() => openDocument(doc.url, doc.fileName, true)} className="cc-doc-link-download">Download</button>
                                                     <button onClick={() => navigator.clipboard.writeText(doc.url)} className="cc-doc-link-share">Share link</button>
                                                 </div>
                                             )}
@@ -439,8 +492,8 @@ export default function ApplicationDetail() {
                                                 </div>
                                                 {doc.status === 'uploaded' && doc.fileUrl && (
                                                     <div className="cc-doc-actions">
-                                                        <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="cc-doc-link-view">View</a>
-                                                        <a href={doc.fileUrl} download={doc.fileName} className="cc-doc-link-download">Download</a>
+                                                        <button onClick={() => openDocument(doc.fileUrl, doc.fileName)} className="cc-doc-link-view">View</button>
+                                                        <button onClick={() => openDocument(doc.fileUrl, doc.fileName, true)} className="cc-doc-link-download">Download</button>
                                                         <button onClick={() => navigator.clipboard.writeText(doc.fileUrl)} className="cc-doc-link-share">Share link</button>
                                                     </div>
                                                 )}
