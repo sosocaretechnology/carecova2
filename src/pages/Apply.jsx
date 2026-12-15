@@ -454,9 +454,17 @@ export default function Apply() {
     return Object.keys(stepErrors).length === 0
   }
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (validateCurrentStep()) {
       if (currentStep === 1) {
+        // Block progression if this phone already has an active application
+        if (formData.phone) {
+          const existing = await loanService.checkExistingApplications(formData.phone)
+          if (existing.length > 0) {
+            setExistingApplications(existing)
+            return // hard block — do not advance
+          }
+        }
         const { score, flags } = checkSocialMedia({
           linkedin: formData.socialLinkedin,
           instagram: formData.socialInstagram,
