@@ -1405,29 +1405,69 @@ export default function Apply() {
                     }}
                     style={{ height: 300, overflowY: 'scroll', border: '1.5px solid #e2e8f0', borderRadius: 8, padding: '14px 16px', fontSize: '0.8375rem', lineHeight: 1.7, color: '#374151', background: '#f8fafc' }}
                   >
-                    <p style={{ fontWeight: 700, marginBottom: 8 }}>Please read the following carefully before accepting:</p>
+                    <p style={{ fontWeight: 800, fontSize: '0.95rem', marginBottom: 2, textAlign: 'center' }}>CARE COVA USER AGREEMENT</p>
+                    <p style={{ marginBottom: 12, color: '#64748b', fontSize: '0.78rem', textAlign: 'center' }}>Operated by SOSO CARE</p>
 
-                    <p><strong>1. Eligibility</strong><br />You must be at least 18 years of age, a Nigerian resident with a valid NIN or BVN, have a verifiable source of income, and provide accurate and complete information in your application. CareCova reserves the right to decline applications that do not meet these criteria.</p>
+                    <p style={{ marginBottom: 10 }}>This User Agreement ("Agreement") is entered into between Care Cova, operated by SOSO CARE, and the individual using Care Cova services ("User") as of the date the User accepts these terms. By using Care Cova, User agrees to the terms set out below.</p>
 
-                    <p><strong>2. The Service</strong><br />CareCova acts as an intermediary platform connecting you with licensed healthcare financing partners. We do not directly provide loans. All financing is provided by our Financier partners under their own terms.</p>
+                    <p><strong>1. Scope of Services</strong></p>
+                    <p>1.1 Care Cova provides financing for elective medical services at partner clinics ("Financed Services").</p>
+                    <p>1.2 User may request financing for eligible services. Approval is at Care Cova's discretion.</p>
+                    <p>1.3 Care Cova does not guarantee medical outcomes or quality of care; the partner clinic is responsible for treatment.</p>
 
-                    <p><strong>3. Application &amp; Information Accuracy</strong><br />You are required to provide truthful and accurate information. Providing false information may result in immediate cancellation of your application, termination of any financing arrangement, and referral to law enforcement or regulatory authorities.</p>
+                    <p style={{ marginTop: 10 }}><strong>2. User Responsibilities</strong></p>
+                    <p>2.1 User must provide accurate personal, financial, and health information.</p>
+                    <p>2.2 User agrees to repay any financing provided by Care Cova under the terms agreed.</p>
+                    <p>2.3 User must authorise a direct debit mandate for repayment. Failure to maintain sufficient funds may result in suspension of services and reporting to collection channels.</p>
 
-                    <p><strong>4. Credit Assessment &amp; Data Sharing</strong><br />By submitting this application, you authorise CareCova to verify your identity using your BVN and/or NIN with authorised bureaus, conduct a credit check with licensed credit bureaus (including FirstCentral), access your bank statement data via open banking (Mono) where authorised, and share your data with Financier partners for credit assessment purposes.</p>
+                    <p style={{ marginTop: 10 }}><strong>3. Credit Approval &amp; Financing</strong></p>
+                    <p>3.1 All financing requests are subject to Care Cova credit approval.</p>
+                    <p>3.2 Care Cova reserves the right to approve or reject any request it deems not credible.</p>
+                    <p>3.3 Once approved, the partner clinic will receive upfront payment for the service.</p>
+                    <p>3.4 User agrees not to seek treatment at a partner clinic without prior Care Cova approval and financing.</p>
 
-                    <p><strong>5. Loan Terms &amp; Repayment</strong><br />The specific loan amount, interest rate, fees, and repayment schedule will be communicated by the Financier before disbursement. You are responsible for making repayments on the agreed schedule, ensuring your repayment account has sufficient funds on due dates, and notifying CareCova or the Financier promptly if you are unable to make a payment.</p>
+                    <p style={{ marginTop: 10 }}><strong>4. Direct Debit Mandate</strong></p>
+                    <p>4.1 User authorises Care Cova to debit their bank account according to the repayment schedule.</p>
+                    <p>4.2 Any failed payment may incur penalties, interest, or collection actions.</p>
+                    <p>4.3 User agrees that Care Cova may report defaults to credit bureaus or collection agencies.</p>
 
-                    <p><strong>6. Healthcare Provider</strong><br />CareCova is not responsible for the quality, safety, or outcomes of any medical treatment or procedure received. Any dispute regarding medical services must be resolved directly with the healthcare provider.</p>
+                    <p style={{ marginTop: 10 }}><strong>5. Defaults &amp; Service Suspension</strong></p>
+                    <p>5.1 Failure to repay financing may result in:</p>
+                    <ul style={{ margin: '4px 0 6px 18px', padding: 0 }}>
+                      <li>Suspension of ongoing treatments</li>
+                      <li>Restriction from further Care Cova financing</li>
+                      <li>Collection actions</li>
+                    </ul>
+                    <p>5.2 Partner clinics are authorised to suspend or withhold care if Care Cova notifies them of User default.</p>
 
-                    <p><strong>7. Guarantor Obligations</strong><br />By including a guarantor in your application, you confirm that the guarantor has agreed to act as guarantor and understands that they may be held liable for repayment of the loan if you default.</p>
+                    <p style={{ marginTop: 10 }}><strong>6. Data Protection &amp; Privacy</strong></p>
+                    <p>6.1 Care Cova collects personal, financial, and health information to provide services.</p>
+                    <p>6.2 User consents to the use of this data for financing, treatment facilitation, reporting, and compliance purposes.</p>
+                    <p>6.3 Care Cova will store User data securely and will not share it with third parties except:</p>
+                    <ul style={{ margin: '4px 0 6px 18px', padding: 0 }}>
+                      <li>Partner clinics for treatment purposes</li>
+                      <li>Regulatory authorities as required by law</li>
+                      <li>Debt collection agencies in case of defaults</li>
+                    </ul>
+                    <p>6.4 User has the right to request access, correction, or deletion of personal data, subject to applicable law.</p>
 
-                    <p><strong>8. Intellectual Property</strong><br />All content on the CareCova platform is the exclusive property of CareCova and may not be reproduced, distributed, or used without prior written consent.</p>
+                    <p style={{ marginTop: 10 }}><strong>7. Liability &amp; Indemnity</strong></p>
+                    <p>7.1 Care Cova is not responsible for the quality or outcome of medical services provided by partner clinics.</p>
+                    <p>7.2 User agrees to indemnify Care Cova against any claims arising from misuse of the platform or inaccurate information.</p>
+                    <p>7.3 Clinics and Care Cova disclaim liability for any services rendered outside approved financing.</p>
+                    <p>7.4 Care Cova shall not be liable for any fraud, unauthorised access, or exposure affecting the User's bank account that is unrelated to Care Cova services.</p>
+                    <p>7.5 User acknowledges that direct debit and repayment transactions are authorised by them and that Care Cova's responsibility is limited to the processing of approved payments under this Agreement.</p>
 
-                    <p><strong>9. Limitation of Liability</strong><br />CareCova's liability in connection with any financing facilitated through the platform is limited to the extent permitted by applicable law. We are not liable for any indirect, consequential, or incidental damages arising from use of the platform.</p>
+                    <p style={{ marginTop: 10 }}><strong>8. Termination</strong></p>
+                    <p>8.1 Care Cova may terminate User access at any time for breaches of this Agreement.</p>
+                    <p>8.2 Termination does not relieve User of repayment obligations.</p>
 
-                    <p><strong>10. Governing Law</strong><br />These Terms are governed by the laws of the Federal Republic of Nigeria. Any disputes shall be subject to the exclusive jurisdiction of the courts of Nigeria.</p>
+                    <p style={{ marginTop: 10 }}><strong>9. Governing Law &amp; Dispute Resolution</strong></p>
+                    <p>9.1 This Agreement is governed by the laws of the Federal Republic of Nigeria.</p>
+                    <p>9.2 Disputes shall be resolved through negotiation and, if unresolved, arbitration under Nigerian arbitration rules.</p>
 
-                    <p style={{ marginTop: 12, fontStyle: 'italic', color: '#6b7280' }}>For the full Terms &amp; Conditions, visit <Link to="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#2563eb' }}>carecova.com/terms</Link>.</p>
+                    <p style={{ marginTop: 14, fontWeight: 700 }}>Acknowledgment</p>
+                    <p>By accepting these terms, User confirms that they have read, understood, and agreed to the provisions of this Agreement, including repayment obligations, direct debit mandate, default policies, and liability limitations.</p>
                   </div>
                   {!termsScrolled && (
                     <p style={{ fontSize: '0.78rem', color: '#f59e0b', margin: '5px 0 0', fontWeight: 600 }}>Scroll to the bottom to accept</p>
