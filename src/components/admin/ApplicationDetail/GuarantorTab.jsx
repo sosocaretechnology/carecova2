@@ -72,8 +72,15 @@ export default function GuarantorTab({ loan, onUpdated }) {
       employerName:   g2.employerName   || loan?.guarantorEmployerName  || '',
       monthlyIncome:  g2.monthlyIncome  || loan?.guarantorMonthlyIncome  || '',
     })
-    setBureauResult(loan?.guarantorFirstCentralResult || null)
-    setBureauCheckedAt(loan?.guarantorFirstCentralCheckedAt || null)
+    // Only overwrite an in-session bureau result if the backend has a saved value.
+    // Without this guard, calling onUpdated() after a check reloads the loan, which
+    // has no guarantorFirstCentralResult (backend endpoint not yet implemented), and
+    // the useEffect would wipe the result that was just displayed to the admin.
+    const savedResult = loan?.guarantorFirstCentralResult
+    if (savedResult) {
+      setBureauResult(savedResult)
+      setBureauCheckedAt(loan?.guarantorFirstCentralCheckedAt || null)
+    }
   }, [loan])
 
   const handleSave = async () => {
