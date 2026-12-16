@@ -1466,8 +1466,23 @@ export default function Apply() {
                     <p>9.1 This Agreement is governed by the laws of the Federal Republic of Nigeria.</p>
                     <p>9.2 Disputes shall be resolved through negotiation and, if unresolved, arbitration under Nigerian arbitration rules.</p>
 
+                    <p style={{ marginTop: 14, fontWeight: 700 }}>DATA SHARING AND THIRD-PARTY CONSENT</p>
+                    <p>By using CareCova's services and applying for healthcare financing, I acknowledge and consent to CareCova collecting, processing and sharing my relevant personal, financial, health-related and transaction information with its authorised partners and third-party service providers, where necessary to facilitate and manage my application and financing.</p>
+                    <p style={{ marginTop: 8 }}>These partners may include, but are not limited to:</p>
+                    <ul style={{ margin: '4px 0 8px 18px', padding: 0 }}>
+                      <li>Funding partners and financial institutions providing or facilitating credit.</li>
+                      <li>Credit assessment and credit bureau agencies.</li>
+                      <li>Healthcare providers, hospitals, clinics, pharmacies and diagnostic centres.</li>
+                      <li>Payment processors and financial technology service providers.</li>
+                      <li>Verification, fraud prevention, risk management and debt recovery service providers.</li>
+                      <li>Other authorised partners whose involvement is reasonably necessary to deliver, administer and manage CareCova's healthcare financing services.</li>
+                    </ul>
+                    <p>I understand that this information may be used for identity verification, creditworthiness assessment, affordability checks, risk evaluation, loan processing, disbursement, repayment monitoring, fraud prevention and responsible credit management.</p>
+                    <p style={{ marginTop: 8 }}>I acknowledge that such data sharing is intended to promote responsible, disciplined and sustainable lending while protecting the interests of both users and financing partners.</p>
+                    <p style={{ marginTop: 8 }}>CareCova will ensure that personal data is handled in accordance with applicable data protection laws and its Privacy Policy, and that third parties receiving such information are subject to appropriate confidentiality and data protection obligations.</p>
+
                     <p style={{ marginTop: 14, fontWeight: 700 }}>Acknowledgment</p>
-                    <p>By accepting these terms, User confirms that they have read, understood, and agreed to the provisions of this Agreement, including repayment obligations, direct debit mandate, default policies, and liability limitations.</p>
+                    <p>By accepting these terms, User confirms that they have read, understood, and agreed to the provisions of this Agreement, including repayment obligations, direct debit mandate, default policies, liability limitations, and data sharing consent.</p>
                   </div>
                   {!termsScrolled && (
                     <p style={{ fontSize: '0.78rem', color: '#f59e0b', margin: '5px 0 0', fontWeight: 600 }}>Scroll to the bottom to accept</p>
