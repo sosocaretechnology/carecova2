@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plus, Copy, ToggleLeft, ToggleRight, Trash2, CheckCircle } from 'lucide-react'
+import { Plus, Copy, ToggleLeft, ToggleRight, Trash2, CheckCircle, Users, Star } from 'lucide-react'
 import { referralService } from '../../services/referralService'
 
 const TYPE_LABELS = { influencer: 'Influencer', staff: 'Staff', user: 'User' }
@@ -8,6 +8,7 @@ const TYPE_COLORS = { influencer: '#7c3aed', staff: '#2563eb', user: '#10b981' }
 const EMPTY_FORM = { ownerName: '', ownerEmail: '', type: 'influencer', customCode: '' }
 
 export default function ReferralCodes() {
+  const [tab, setTab] = useState('managed') // 'managed' | 'users'
   const [codes, setCodes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -31,6 +32,9 @@ export default function ReferralCodes() {
   }
 
   useEffect(() => { load() }, [])
+
+  const managedCodes = codes.filter((c) => c.type === 'influencer' || c.type === 'staff')
+  const userCodes = codes.filter((c) => c.type === 'user')
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -76,65 +80,64 @@ export default function ReferralCodes() {
     })
   }
 
-  return (
-    <div style={{ padding: '24px 32px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', color: '#1e293b' }}>Referral Codes</h1>
-          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.875rem' }}>Manage influencer, staff, and user referral codes.</p>
-        </div>
-        <button
-          onClick={() => { setShowModal(true); setCreateError('') }}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontWeight: 700, cursor: 'pointer', fontSize: '0.875rem' }}
-        >
-          <Plus size={16} /> Create Code
-        </button>
+  const tabStyle = (active) => ({
+    display: 'flex', alignItems: 'center', gap: 6,
+    padding: '8px 18px', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer',
+    fontSize: '0.875rem',
+    background: active ? '#2563eb' : 'transparent',
+    color: active ? '#fff' : '#64748b',
+    transition: 'background 0.15s, color 0.15s',
+  })
+
+  const CodeTable = ({ rows, showActions }) => (
+    rows.length === 0 ? (
+      <div style={{ textAlign: 'center', padding: 48, color: '#94a3b8', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12 }}>
+        <p style={{ fontWeight: 600, color: '#64748b', marginBottom: 8 }}>
+          {showActions ? 'No staff or influencer codes yet' : 'No user referral codes yet'}
+        </p>
+        <p style={{ fontSize: '0.875rem' }}>
+          {showActions
+            ? 'Create the first code using the button above.'
+            : 'User codes are auto-generated when customers submit an application.'}
+        </p>
       </div>
-
-      {error && <div style={{ background: '#fef2f2', color: '#dc2626', padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: '0.875rem' }}>{error}</div>}
-
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: 48, color: '#94a3b8' }}>Loading...</div>
-      ) : codes.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 48, color: '#94a3b8', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12 }}>
-          <p style={{ fontWeight: 600, color: '#64748b', marginBottom: 8 }}>No referral codes yet</p>
-          <p style={{ fontSize: '0.875rem' }}>Create the first code using the button above.</p>
-        </div>
-      ) : (
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, overflow: 'hidden' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-            <thead>
-              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                {['Code', 'Owner', 'Type', 'Referrals', 'Earnings', 'Status', 'Actions'].map((h) => (
-                  <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontWeight: 700, color: '#475569', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {codes.map((c) => (
-                <tr key={c.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '12px 16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontWeight: 800, fontSize: '1rem', letterSpacing: '0.08em', color: '#1e293b' }}>{c.code}</span>
-                      <button onClick={() => handleCopy(c.code, c.id)} title="Copy" style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === c.id ? '#10b981' : '#94a3b8', padding: 2 }}>
-                        {copiedId === c.id ? <CheckCircle size={14} /> : <Copy size={14} />}
-                      </button>
-                    </div>
-                  </td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <div style={{ fontWeight: 600, color: '#1e293b' }}>{c.ownerName || '—'}</div>
-                    {c.ownerEmail && <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{c.ownerEmail}</div>}
-                  </td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{ background: TYPE_COLORS[c.type] + '18', color: TYPE_COLORS[c.type], fontWeight: 700, fontSize: '0.75rem', padding: '3px 8px', borderRadius: 20 }}>{TYPE_LABELS[c.type] || c.type}</span>
-                  </td>
-                  <td style={{ padding: '12px 16px', color: '#1e293b', fontWeight: 600 }}>{c.referralCount ?? 0}</td>
-                  <td style={{ padding: '12px 16px', color: '#10b981', fontWeight: 600 }}>₦{(c.referralEarnings ?? 0).toLocaleString()}</td>
-                  <td style={{ padding: '12px 16px' }}>
-                    <span style={{ background: c.status === 'active' ? '#dcfce7' : '#f1f5f9', color: c.status === 'active' ? '#16a34a' : '#94a3b8', fontWeight: 700, fontSize: '0.75rem', padding: '3px 8px', borderRadius: 20 }}>
-                      {c.status === 'active' ? 'Active' : 'Disabled'}
-                    </span>
-                  </td>
+    ) : (
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+          <thead>
+            <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+              {['Code', 'Owner', 'Type', 'Referrals', 'Earnings', 'Status', ...(showActions ? ['Actions'] : [])].map((h) => (
+                <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontWeight: 700, color: '#475569', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr key={c.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                <td style={{ padding: '12px 16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontWeight: 800, fontSize: '1rem', letterSpacing: '0.08em', color: '#1e293b' }}>{c.code}</span>
+                    <button onClick={() => handleCopy(c.code, c.id)} title="Copy" style={{ background: 'none', border: 'none', cursor: 'pointer', color: copiedId === c.id ? '#10b981' : '#94a3b8', padding: 2 }}>
+                      {copiedId === c.id ? <CheckCircle size={14} /> : <Copy size={14} />}
+                    </button>
+                  </div>
+                </td>
+                <td style={{ padding: '12px 16px' }}>
+                  <div style={{ fontWeight: 600, color: '#1e293b' }}>{c.ownerName || c.ownerPhone || '—'}</div>
+                  {c.ownerEmail && <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{c.ownerEmail}</div>}
+                  {c.ownerPhone && !c.ownerName && <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{c.ownerPhone}</div>}
+                </td>
+                <td style={{ padding: '12px 16px' }}>
+                  <span style={{ background: TYPE_COLORS[c.type] + '18', color: TYPE_COLORS[c.type], fontWeight: 700, fontSize: '0.75rem', padding: '3px 8px', borderRadius: 20 }}>{TYPE_LABELS[c.type] || c.type}</span>
+                </td>
+                <td style={{ padding: '12px 16px', color: '#1e293b', fontWeight: 600 }}>{c.referralCount ?? 0}</td>
+                <td style={{ padding: '12px 16px', color: '#10b981', fontWeight: 600 }}>₦{(c.referralEarnings ?? 0).toLocaleString()}</td>
+                <td style={{ padding: '12px 16px' }}>
+                  <span style={{ background: c.status === 'active' ? '#dcfce7' : '#f1f5f9', color: c.status === 'active' ? '#16a34a' : '#94a3b8', fontWeight: 700, fontSize: '0.75rem', padding: '3px 8px', borderRadius: 20 }}>
+                    {c.status === 'active' ? 'Active' : 'Disabled'}
+                  </span>
+                </td>
+                {showActions && (
                   <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button onClick={() => handleToggle(c)} title={c.status === 'active' ? 'Disable' : 'Enable'} style={{ background: 'none', border: 'none', cursor: 'pointer', color: c.status === 'active' ? '#f59e0b' : '#10b981' }}>
@@ -145,11 +148,76 @@ export default function ReferralCodes() {
                       </button>
                     </div>
                   </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  )
+
+  return (
+    <div style={{ padding: '24px 32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '1.5rem', color: '#1e293b' }}>Referral Codes</h1>
+          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.875rem' }}>Manage referral codes and track earnings.</p>
         </div>
+        {tab === 'managed' && (
+          <button
+            onClick={() => { setShowModal(true); setCreateError('') }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontWeight: 700, cursor: 'pointer', fontSize: '0.875rem' }}
+          >
+            <Plus size={16} /> Create Code
+          </button>
+        )}
+      </div>
+
+      {/* Stats summary */}
+      <div style={{ display: 'flex', gap: 14, marginBottom: 24, flexWrap: 'wrap' }}>
+        {[
+          { label: 'Total codes', value: codes.length },
+          { label: 'Staff & Influencer', value: managedCodes.length },
+          { label: 'User codes', value: userCodes.length },
+          { label: 'Total referrals', value: codes.reduce((s, c) => s + (c.referralCount ?? 0), 0) },
+          { label: 'Total earnings', value: `₦${codes.reduce((s, c) => s + (c.referralEarnings ?? 0), 0).toLocaleString()}` },
+        ].map((stat) => (
+          <div key={stat.label} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 20px', flex: '1 1 120px', minWidth: 120 }}>
+            <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8', marginBottom: 4 }}>{stat.label}</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1e293b' }}>{stat.value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tab switcher */}
+      <div style={{ display: 'flex', gap: 4, background: '#f1f5f9', borderRadius: 10, padding: 4, marginBottom: 20, width: 'fit-content' }}>
+        <button style={tabStyle(tab === 'managed')} onClick={() => setTab('managed')}>
+          <Star size={14} /> Staff &amp; Influencers
+        </button>
+        <button style={tabStyle(tab === 'users')} onClick={() => setTab('users')}>
+          <Users size={14} /> User Referrals
+          {userCodes.length > 0 && (
+            <span style={{ background: tab === 'users' ? 'rgba(255,255,255,0.3)' : '#2563eb', color: '#fff', borderRadius: 20, fontSize: '0.72rem', padding: '1px 7px', marginLeft: 2, fontWeight: 700 }}>
+              {userCodes.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {error && <div style={{ background: '#fef2f2', color: '#dc2626', padding: '10px 14px', borderRadius: 8, marginBottom: 16, fontSize: '0.875rem' }}>{error}</div>}
+
+      {loading ? (
+        <div style={{ textAlign: 'center', padding: 48, color: '#94a3b8' }}>Loading...</div>
+      ) : tab === 'managed' ? (
+        <CodeTable rows={managedCodes} showActions />
+      ) : (
+        <>
+          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 14px', marginBottom: 16, fontSize: '0.85rem', color: '#1d4ed8' }}>
+            User referral codes are auto-generated for every customer when they submit an application. They can be viewed and shared from the customer's profile.
+          </div>
+          <CodeTable rows={userCodes} showActions={false} />
+        </>
       )}
 
       {/* Create Code Modal */}

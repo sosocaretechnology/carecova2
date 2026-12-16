@@ -45,6 +45,27 @@ function generateLocalCode() {
   return Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
 }
 
+// Deterministic code from a phone number — same phone always produces the same code
+function generateCodeForPhone(phone) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const digits = String(phone || '').replace(/\D/g, '')
+  if (!digits) return generateLocalCode()
+  // FNV-1a-inspired hash — produces a stable 8-char code for the same phone
+  let h = 2166136261
+  for (let i = 0; i < digits.length; i++) {
+    h ^= digits.charCodeAt(i)
+    h = (Math.imul(h, 16777619)) >>> 0
+  }
+  let code = ''
+  for (let i = 0; i < 8; i++) {
+    h = (Math.imul(h ^ (h >>> 16), 2246822507)) >>> 0
+    h = (Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0
+    h = h ^ (h >>> 16)
+    code += chars[h % chars.length]
+  }
+  return code
+}
+
 export const referralService = {
   validateCode: async (code) => {
     if (!code || !USE_BACKEND) return null
@@ -57,20 +78,40 @@ export const referralService = {
     }
   },
 
-  getMyReferralCode: async () => {
-    if (!USE_BACKEND) {
-      const cached = localStorage.getItem('carecova_referral_code')
-      if (cached) return { code: cached, referralCount: 0, referralEarnings: 0 }
-      return null
+  // Returns the user's referral code with stats. Phone is used to generate a stable local code.
+  getMyReferralCode: async (phone) => {
+    if (USE_BACKEND) {
+      try {
+        const result = await customerRequest('/loan-applications/my-referral-code')
+        if (result?.code) return result
+      } catch {}
     }
+    // Local fallback: generate a stable code tied to this phone number
+    const storageKey = 'carecova_my_referral'
     try {
-      return await customerRequest('/loan-applications/my-referral-code')
+      const stored = JSON.parse(localStorage.getItem(storageKey) || 'null')
+      if (stored?.code && stored?.phone === phone) {
+        return { code: stored.code, referralCount: 0, referralEarnings: 0, _isLocal: true }
+      }
+      const code = phone ? generateCodeForPhone(phone) : generateLocalCode()
+      localStorage.setItem(storageKey, JSON.stringify({ code, phone: phone || '', generatedAt: new Date().toISOString() }))
+      return { code, referralCount: 0, referralEarnings: 0, _isLocal: true }
     } catch {
       return null
     }
   },
 
-  // Admin: list all referral codes
+  // Customer: fetch referral stats (count + earnings) from backend
+  getMyReferralStats: async () => {
+    if (!USE_BACKEND) return { referralCount: 0, referralEarnings: 0 }
+    try {
+      return await customerRequest('/loan-applications/my-referral-stats')
+    } catch {
+      return { referralCount: 0, referralEarnings: 0 }
+    }
+  },
+
+  // Admin: list all referral codes (pass params like { type: 'user' } to filter)
   listCodes: async (params = {}) => {
     if (!USE_BACKEND) return { items: [], total: 0 }
     const qs = new URLSearchParams(params).toString()

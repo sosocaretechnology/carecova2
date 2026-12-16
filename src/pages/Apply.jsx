@@ -24,14 +24,14 @@ import { checkSocialMedia } from '../utils/socialMediaCheck'
 
 const TOTAL_STEPS = 5
 
-function ReferralCodeDisplay({ loanId }) {
+function ReferralCodeDisplay({ loanId, phone }) {
   const [code, setCode] = useState(null)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
-    referralService.getMyReferralCode().then((data) => {
+    referralService.getMyReferralCode(phone).then((data) => {
       if (data?.code) setCode(data.code)
     })
-  }, [loanId])
+  }, [loanId, phone])
   if (!code) return null
   const handleCopy = () => {
     navigator.clipboard.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
@@ -1521,7 +1521,7 @@ export default function Apply() {
                   </strong>
                   <p className="customer-welcome-id-hint">Save this reference to track your application. A confirmation has been sent to your email.</p>
                 </div>
-                <ReferralCodeDisplay loanId={loanId} />
+                <ReferralCodeDisplay loanId={loanId} phone={formData.phone} />
                 <div className="customer-welcome-next">
                   <h3>Your application journey</h3>
                   <ApplicationStages status="pending" submittedAt={new Date().toISOString()} />

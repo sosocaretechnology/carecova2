@@ -4,6 +4,7 @@ import { useCustomerAuth } from '../../hooks/useCustomerAuth'
 import { loanService } from '../../services/loanService'
 import { trackingService } from '../../services/trackingService'
 import { paymentService } from '../../services/paymentService'
+import { referralService } from '../../services/referralService'
 import RepaymentDashboard from '../../components/RepaymentDashboard'
 import StatusBadge from '../../components/StatusBadge'
 import FullScreenLoader from '../../components/ui/FullScreenLoader'
@@ -45,6 +46,8 @@ export default function CustomerLoanDetail() {
   const [reapplyLoading, setReapplyLoading] = useState(false)
   const [reapplyStatus, setReapplyStatus] = useState(null) // 'requested' | 'approved' | 'declined' | 'error'
   const [reapplyMessage, setReapplyMessage] = useState('')
+  const [referralData, setReferralData] = useState(null)
+  const [referralCopied, setReferralCopied] = useState(false)
   const USE_BACKEND = !!API_BASE_URL
 
   useEffect(() => {
@@ -91,6 +94,17 @@ export default function CustomerLoanDetail() {
     loadRepayments()
     return () => { cancelled = true }
   }, [USE_BACKEND, loan?.id])
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadReferral() {
+      if (!customer?.phone) return
+      const data = await referralService.getMyReferralCode(customer.phone)
+      if (!cancelled) setReferralData(data)
+    }
+    loadReferral()
+    return () => { cancelled = true }
+  }, [customer?.phone])
 
   if (loading) return <FullScreenLoader label="Loading credit details…" />
 
@@ -167,6 +181,24 @@ export default function CustomerLoanDetail() {
   const reapplyAlreadyRequested = loan.status === 'reapplication_requested'
   const reapplyApproved = loan.status === 'reapplication_approved'
   const reapplyDeclined = loan.status === 'reapplication_declined'
+
+  const handleCopyReferralCode = () => {
+    if (!referralData?.code) return
+    navigator.clipboard.writeText(referralData.code).then(() => {
+      setReferralCopied(true)
+      setTimeout(() => setReferralCopied(false), 1800)
+    })
+  }
+
+  const handleShareReferralCode = () => {
+    if (!referralData?.code) return
+    const text = `Use my Care Cova referral code ${referralData.code} when applying for health financing at carecova.com`
+    if (navigator.share) {
+      navigator.share({ title: 'Care Cova Referral Code', text })
+    } else {
+      navigator.clipboard.writeText(text).then(() => alert('Share message copied to clipboard!'))
+    }
+  }
 
   const handleRequestReapply = async () => {
     setReapplyLoading(true)
@@ -457,6 +489,61 @@ export default function CustomerLoanDetail() {
         </dl>
         {!isApproved && !isActiveOrCompleted && (
           <p className="customer-loan-detail-status-note">Our team will review your application and contact you. You can also track status here at any time.</p>
+        )}
+      </div>
+
+      {/* Referral Benefits */}
+      <div style={{ background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)', borderRadius: 14, padding: '22px 24px', marginBottom: 20, color: '#fff' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+          <span style={{ fontSize: '1.25rem' }}>🎁</span>
+          <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>Referral Benefits</h2>
+        </div>
+        <p style={{ margin: '0 0 18px', fontSize: '0.85rem', color: '#bfdbfe' }}>
+          Share your unique code with family and friends. Earn rewards every time someone applies using your code.
+        </p>
+
+        {referralData?.code ? (
+          <>
+            <div style={{ background: 'rgba(255,255,255,0.12)', borderRadius: 10, padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#93c5fd', marginBottom: 4 }}>Your referral code</div>
+                <div style={{ fontSize: '1.6rem', fontWeight: 900, letterSpacing: '0.15em', color: '#fff' }}>{referralData.code}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={handleCopyReferralCode}
+                  style={{ background: referralCopied ? '#10b981' : 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 16px', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem', transition: 'background 0.2s' }}
+                >
+                  {referralCopied ? '✓ Copied!' : 'Copy'}
+                </button>
+                <button
+                  onClick={handleShareReferralCode}
+                  style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 16px', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
+                >
+                  Share
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 16px', flex: '1 1 100px', minWidth: 100 }}>
+                <div style={{ fontSize: '0.72rem', color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Referrals</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff' }}>{referralData.referralCount ?? 0}</div>
+              </div>
+              <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: '10px 16px', flex: '1 1 100px', minWidth: 100 }}>
+                <div style={{ fontSize: '0.72rem', color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>Earned</div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff' }}>₦{(referralData.referralEarnings ?? 0).toLocaleString()}</div>
+              </div>
+            </div>
+
+            <p style={{ margin: '14px 0 0', fontSize: '0.78rem', color: '#bfdbfe' }}>
+              Earnings are credited after a referred application is approved and disbursed.
+            </p>
+          </>
+        ) : (
+          <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: '12px 16px', fontSize: '0.85rem', color: '#bfdbfe' }}>
+            Loading your referral code…
+          </div>
         )}
       </div>
     </div>
