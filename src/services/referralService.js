@@ -83,7 +83,9 @@ export const referralService = {
     if (USE_BACKEND) {
       try {
         const result = await customerRequest('/loan-applications/my-referral-code')
-        if (result?.code) return result
+        const code = result?.code
+        const isValid = code && !code.includes('undefined') && !code.includes('null') && code.length <= 16
+        if (isValid) return result
       } catch {}
     }
     // Local fallback: generate a stable code tied to this phone number
