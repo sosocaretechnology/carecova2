@@ -99,8 +99,17 @@ export default function CustomerLoanDetail() {
     let cancelled = false
     async function loadReferral() {
       if (!customer?.phone) return
-      const data = await referralService.getMyReferralCode(customer.phone)
-      if (!cancelled) setReferralData(data)
+      const [codeData, statsData] = await Promise.all([
+        referralService.getMyReferralCode(customer.phone),
+        referralService.getMyReferralStats(),
+      ])
+      if (!cancelled && codeData) {
+        setReferralData({
+          ...codeData,
+          referralCount: statsData?.referralCount ?? codeData?.referralCount ?? 0,
+          referralEarnings: statsData?.referralEarnings ?? codeData?.referralEarnings ?? 0,
+        })
+      }
     }
     loadReferral()
     return () => { cancelled = true }
